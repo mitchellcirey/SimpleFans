@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>SetUpSimpleFans</AssemblyName>
     <Product>Simple Fans</Product>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Description>Set up Simple Fans at sign-in</Description>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>

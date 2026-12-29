@@ -43,6 +43,8 @@
         </Grid.RowDefinitions>
         <Grid x:Name="Scanning" Height="400">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Image Source="SimpleFans.png" Width="192" Height="64" Margin="0,0,0,8"
+                       RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="SimpleFans"/>
                 <TextBlock Text="Finding fans…" Foreground="#455B77" FontSize="15" HorizontalAlignment="Center"/>
                 <ProgressBar Height="3" Width="118" Margin="0,13,0,0" BorderThickness="0" IsIndeterminate="True"
                              Foreground="#165FC9" Background="#E3EAF4"/>
@@ -51,6 +53,8 @@
         <ScrollViewer x:Name="Scroll" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto" CanContentScroll="False" Focusable="False">
             <StackPanel>
+                <Image Source="SimpleFans.png" Width="156" Height="52" Margin="0,6,0,-3" HorizontalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="SimpleFans"/>
                 <StackPanel x:Name="Rows" Margin="0,1,0,1"/>
                 <Border x:Name="TemperaturePanel" BorderBrush="#DCE4EC" BorderThickness="0,1,0,0"
                         Background="#F7F9FC" Visibility="Collapsed" Padding="22,15,22,16">

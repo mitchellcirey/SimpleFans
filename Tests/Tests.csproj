@@ -10,6 +10,7 @@
     <Compile Include="../SimpleFans/*.cs" Link="%(Filename)%(Extension)"/>
     <Page Include="../SimpleFans/*.xaml" Link="%(Filename)%(Extension)"/>
     <Resource Include="../SimpleFans/fan.ico" Link="fan.ico"/>
+    <Resource Include="../SimpleFans/SimpleFans.png" Link="SimpleFans.png"/>
     <Resource Include="../SimpleFans/warm.ico" Link="warm.ico"/>
     <Resource Include="../SimpleFans/hot.ico" Link="hot.ico"/>
     <EmbeddedResource Include="../SimpleFans/UpdateKey.txt" LogicalName="SimpleFans.UpdateKey"/>

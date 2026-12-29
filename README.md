@@ -1,4 +1,4 @@
-# Simple Fans
+<img src="SimpleFans/SimpleFans.png" alt="SimpleFans" width="232">
 
 [Download for Windows](https://github.com/mitchellcirey/SimpleFans/releases/latest/download/SetUpSimpleFans.exe) · [Run without installing](https://github.com/mitchellcirey/SimpleFans/releases/latest/download/SimpleFans.exe)
 
