@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
-using System.Security.AccessControl;
+using static SimpleFans.InstallFiles;
 using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Windows;
@@ -14,43 +14,6 @@ internal static class Install
     private static void Check(bool result,string info)
     {
         if(!result) throw new InvalidOperationException(info);
-    }
-    private static void Protected(FileSystemInfo path)
-    {
-        path.Refresh();
-        Check(path.Exists && !path.Attributes.HasFlag(FileAttributes.ReparsePoint),"Unexpected file location");
-        FileSystemSecurity security=path is DirectoryInfo d ? d.GetAccessControl() : ((FileInfo)path).GetAccessControl();
-        const FileSystemRights changes=FileSystemRights.Write | FileSystemRights.Delete |
-            FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership;
-        bool Trusted(SecurityIdentifier sid)=>
-            sid.IsWellKnown(WellKnownSidType.LocalSystemSid) || sid.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) ||
-            sid.Value=="S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
-        Check(security.GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && Trusted(owner),
-            $"Unexpected owner of {path.Name}");
-        foreach(FileSystemAccessRule rule in security.GetAccessRules(true,true,typeof(SecurityIdentifier)))
-        {
-            if(rule.AccessControlType!=AccessControlType.Allow ||
-                rule.PropagationFlags.HasFlag(PropagationFlags.InheritOnly) || (rule.FileSystemRights & changes)==0) continue;
-            Check(Trusted((SecurityIdentifier)rule.IdentityReference),"Installation would allow unprivileged writes");
-        }
-    }
-    private static void PlaceProgram()
-    {
-        using var embedded=Assembly.GetExecutingAssembly().GetManifestResourceStream("ProgramFile")!;
-        var expected=SHA256.HashData(embedded);
-        embedded.Position=0;
-        var folder=new DirectoryInfo(Folder);
-        if(!folder.Exists) folder.Create();
-        Protected(folder);
-        if(!File.Exists(InstalledFile))
-        {
-            using var stream=new FileStream(InstalledFile,FileMode.CreateNew,FileAccess.Write,FileShare.None);
-            embedded.CopyTo(stream);
-            stream.Flush(true);
-        }
-        Protected(new FileInfo(InstalledFile));
-        using var read=File.OpenRead(InstalledFile);
-        Check(SHA256.HashData(read).AsSpan().SequenceEqual(expected),"A different version is already installed");
     }
     private static dynamic Register(string accountId)
     {
@@ -103,33 +66,139 @@ internal static class Install
             !(bool)stored.RunOnlyIfNetworkAvailable,"The saved startup entry did not pass verification");
         return task;
     }
-    [STAThread]
-    public static int Main()
+    private static void WaitForApp(int pid)
     {
+        var folder=Path.Combine(Folder,"Updates");
+        Check(string.Equals(Path.GetDirectoryName(Environment.ProcessPath),folder,StringComparison.OrdinalIgnoreCase),
+            "Open the update from Simple Fans.");
+        Protected(new DirectoryInfo(Folder));
+        Protected(new DirectoryInfo(folder));
+        Protected(new FileInfo(Environment.ProcessPath!));
+        Protected(new FileInfo(InstalledFile));
+        try
+        {
+            using var previous=Process.GetProcessById(pid);
+            if(!previous.HasExited)
+                Check(previous.WaitForExit(15000),"Simple Fans is still open.");
+        }
+        catch(ArgumentException) { } // The previous app already exited.
+        for(int i=0;i<30 && Running();i++) Thread.Sleep(150);
+        Check(!Running(),"Exit Simple Fans and try again.");
+    }
+    private static void StartTray()
+    {
+        using var child=Process.Start(new ProcessStartInfo(InstalledFile) {
+            UseShellExecute=false,Arguments="--tray",WorkingDirectory=Folder
+        }) ?? throw new IOException("Couldn’t restart Simple Fans.");
+        Check(!child.WaitForExit(3000),"Simple Fans didn’t start.");
+    }
+    private static Version FileVersion(FileVersionInfo info) =>
+        new(info.FileMajorPart,info.FileMinorPart,info.FileBuildPart,info.FilePrivatePart);
+    internal static void PlaceProgram(bool update,Action launch)
+    {
+        using var embedded=Assembly.GetExecutingAssembly().GetManifestResourceStream("ProgramFile")!;
+        byte[] expected=SHA256.HashData(embedded);
+        var folder=new DirectoryInfo(Folder);
+        if(!folder.Exists && !update) folder.Create();
+        Protected(folder);
+        bool replace=File.Exists(InstalledFile);
+        if(replace)
+        {
+            Protected(new FileInfo(InstalledFile));
+            bool same;
+            using(var read=File.OpenRead(InstalledFile))
+                same=SHA256.HashData(read).AsSpan().SequenceEqual(expected);
+            if(same) {launch();return;}
+            var old=FileVersionInfo.GetVersionInfo(InstalledFile);
+            var version=Assembly.GetExecutingAssembly().GetName().Version!;
+            Check(old.ProductName=="Simple Fans" && FileVersion(old)<version,
+                "A different or newer copy is already installed.");
+        }
+        else Check(!update,"The installed app is missing.");
+        Check(!Running(),"Right-click the fan by the clock, choose Exit Simple Fans, then try again.");
+        string staging=Path.Combine(Folder,$"SimpleFans-{Guid.NewGuid():N}.tmp");
+        string backup=Path.Combine(Folder,$"SimpleFans-{Guid.NewGuid():N}.bak");
+        bool created=false,swapped=false;
+        try
+        {
+            using(var temp=new FileStream(staging,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
+            {
+                created=true;
+                embedded.Position=0;
+                embedded.CopyTo(temp);
+                temp.Flush(true);
+                temp.Position=0;
+                Check(SHA256.HashData(temp).AsSpan().SequenceEqual(expected),"File verification failed.");
+            }
+            Protected(new FileInfo(staging));
+            var info=FileVersionInfo.GetVersionInfo(staging);
+            Check(info.ProductName=="Simple Fans" && FileVersion(info)==Assembly.GetExecutingAssembly().GetName().Version,
+                "Setup and app versions don’t match.");
+            if(replace) File.Replace(staging,InstalledFile,backup);
+            else File.Move(staging,InstalledFile);
+            created=false;
+            swapped=true;
+            Protected(new FileInfo(InstalledFile));
+            using(var file=File.OpenRead(InstalledFile))
+                Check(SHA256.HashData(file).AsSpan().SequenceEqual(expected),"File verification failed.");
+            launch();
+        }
+        catch
+        {
+            if(swapped && replace && !Running()) File.Replace(backup,InstalledFile,null);
+            throw;
+        }
+        finally
+        {
+            if(created) try { File.Delete(staging); } catch { }
+        }
+        if(replace) try { File.Delete(backup); } catch { }
+    }
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        bool update=false;
         try
         {
             using var account=WindowsIdentity.GetCurrent();
             var id=account.User ?? throw new InvalidOperationException("Couldn’t find your Windows account.");
             Check(new WindowsPrincipal(account).IsInRole(WindowsBuiltInRole.Administrator),
                 "Run setup as an administrator.");
+            if(args is ["--update",var raw] && int.TryParse(raw,out int pid) && pid>0)
+            {
+                WaitForApp(pid);
+                update=true;
+                // A confirmed app update preserves the user's startup preference.
+                PlaceProgram(true,StartTray);
+                return 0;
+            }
+            if(args.Length!=0) return 1;
             if(MessageBox.Show(
                 $"Install Simple Fans in Program Files and start it when {account.Name} signs in?",
                 Name,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)
                 return 0;
 
-            PlaceProgram();
-            dynamic task=Register(id.Value);
-            using var here=Process.GetCurrentProcess();
-            var running=Process.GetProcessesByName("SimpleFans");
-            bool open=running.Any(p=>p.SessionId==here.SessionId);
-            foreach(var p in running) p.Dispose();
-            if(!open) task.Run(null);
+            PlaceProgram(false,()=>{
+                dynamic task=Register(id.Value);
+                if(!Running()) task.Run(null);
+            });
             MessageBox.Show("Simple Fans will start on Auto when you sign in.",Name,
                 MessageBoxButton.OK,MessageBoxImage.Information);
             return 0;
         }
         catch(Exception e)
         {
+            if(update && !Running() && File.Exists(InstalledFile))
+            {
+                try
+                {
+                    Protected(new DirectoryInfo(Folder));
+                    Protected(new FileInfo(InstalledFile));
+                    StartTray();
+                }
+                catch { }
+            }
             MessageBox.Show(e.Message,Name,MessageBoxButton.OK,MessageBoxImage.Warning);
             return 1;
         }

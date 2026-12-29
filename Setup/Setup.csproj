@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>SetUpSimpleFans</AssemblyName>
     <Product>Simple Fans</Product>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Description>Set up Simple Fans at sign-in</Description>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
@@ -12,6 +12,7 @@
   <ItemGroup>
     <PackageReference Remove="LibreHardwareMonitorLib"/>
     <Compile Include="../SimpleFans/WindowsStartup.cs" Link="WindowsStartup.cs"/>
+    <Compile Include="../SimpleFans/InstallFiles.cs" Link="InstallFiles.cs"/>
     <EmbeddedResource Include="../out/SimpleFans.exe" LogicalName="ProgramFile"/>
   </ItemGroup>
   <Target Name="CheckApp" BeforeTargets="PrepareForBuild" Condition="!Exists('$(MSBuildProjectDirectory)/../out/SimpleFans.exe')">

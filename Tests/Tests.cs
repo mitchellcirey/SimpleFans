@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace SimpleFans;
-internal static class TestRunner
+internal static partial class TestRunner
 {
     private static int _total;
     private static void Test(bool ok,string name)
@@ -31,7 +31,9 @@ internal static class TestRunner
         try
         {
             if(args.Contains("traytest")) return TrayCheck();
-            if(args.Contains("link")) LinkCheck();
+            if(args.Contains("updates")) UpdateTests().GetAwaiter().GetResult();
+            else if(args.Contains("live-release")) LiveRelease().GetAwaiter().GetResult();
+            else if(args.Contains("link")) LinkCheck();
             else if(args.Contains("guard")) GuardCheck();
             else
             {
@@ -48,7 +50,7 @@ internal static class TestRunner
     private static int TrayCheck()
     {
         var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
-        var window=new MainWindow {WindowStartupLocation=WindowStartupLocation.Manual,
+        var window=new MainWindow(updates:false) {WindowStartupLocation=WindowStartupLocation.Manual,
             Left=-12000,Top=-12000,ShowActivated=false,ShowInTaskbar=false};
         app.MainWindow=window;
         int code=1;
