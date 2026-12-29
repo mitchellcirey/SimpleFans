@@ -28,10 +28,11 @@ public partial class MainWindow : Window
     {
         _readOnlyPreview=preview;
         InitializeComponent();
+        VersionLabel.Text="v"+ReleaseClient.Current;
         Fahrenheit.IsChecked=_useFahrenheit;
         Celsius.IsChecked=!_useFahrenheit;
         MaxHeight=Math.Max(260,SystemParameters.WorkArea.Height-36);
-        Scroll.MaxHeight=MaxHeight-104;
+        Scroll.MaxHeight=MaxHeight-159; // Leave room for the title, logo and alert.
         if(preview) return;
         _tray=new FanTray(Reveal,Quit,updates ? InstallUpdate : null);
         StateChanged+=(_,_)=>{
@@ -296,7 +297,8 @@ public partial class MainWindow : Window
         var w=new Window
         {
             Owner=this,Title="Software credits",Width=580,Height=450,WindowStartupLocation=WindowStartupLocation.CenterOwner,
-            Content=new TextBox { Text=reader.ReadToEnd(),IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
+            Content=new TextBox { Text=$"Simple Fans {ReleaseClient.Current}\n"+reader.ReadToEnd(),
+                IsReadOnly=true,TextWrapping=TextWrapping.Wrap,
                 VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(16),FontSize=13 }
         };
         w.PreviewKeyDown+=(_,e)=> { if(e.Key==Key.Escape) w.Close(); };

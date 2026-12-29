@@ -1,6 +1,6 @@
 # Publishing an update
 
-1. Set the same three-part version in both project files. Update the heading in `SimpleFans/Notices.txt`.
+1. Set the three-part version in `Directory.Build.props`.
 2. Run `build.cmd` from a clean checkout of the commit you plan to tag.
 3. In PowerShell 7 on the signing PC, run `./tools/Sign-Release.ps1`. It prints one HTML comment. Paste it on a separate line at the end of the release notes.
 4. Use a tag like `v1.2.0`. Attach `out/SimpleFans.exe` and `out/SetUpSimpleFans.exe` to the draft with their original names. Publish it as the latest stable release.

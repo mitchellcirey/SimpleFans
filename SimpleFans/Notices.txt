@@ -1,4 +1,3 @@
-Simple Fans 1.2.1
 Third-party software and source code
 
 The following unmodified components are available under Mozilla Public License 2.0.

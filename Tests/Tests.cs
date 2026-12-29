@@ -388,6 +388,10 @@ internal static partial class TestRunner
             new("disk","Storage drive",Part.Drive,43)];
         w.Present(frame with {Temperatures=temps});
         Picture(content,416,1,"temperatures");
+        var version=typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
+        Test(w.VersionLabel.Text=="v"+version && version==ReleaseClient.Current.ToString() &&
+            w.VersionLabel.ActualWidth>0 && w.VersionLabel.ActualHeight>0,
+            "Version beside the logo matches the running app and update checker");
         Test(w.OtherPanel.Visibility==Visibility.Visible && !w.Other.IsExpanded &&
             w.Connections.Children.Count==4,"Other connections stay folded on launch");
         w.Other.IsExpanded=true;
