@@ -1,0 +1,96 @@
+<Window x:Class="SimpleFans.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Simple Fans" Icon="fan.ico" Width="432" SizeToContent="Height" Background="#FFFFFF"
+    UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display"
+    FontFamily="Segoe UI" FontSize="14" Foreground="#192637" WindowStartupLocation="CenterScreen"
+    ResizeMode="CanMinimize">
+    <Window.Resources>
+        <Style x:Key="Units" TargetType="{x:Type RadioButton}">
+            <Setter Property="MinWidth" Value="40"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#506177"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="Chip" CornerRadius="5" Background="Transparent" BorderThickness="1"
+                                BorderBrush="Transparent" Padding="{TemplateBinding Padding}" Height="25">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="#DCE6F1"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chip" Property="Background" Value="White"/>
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="#D1DCE8"/>
+                                <Setter Property="Foreground" Value="#165FC9"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chip" Property="BorderBrush" Value="#165FC9"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+    <Grid x:Name="Body" Background="White">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid x:Name="Scanning" Height="400">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="Finding fans…" Foreground="#455B77" FontSize="15" HorizontalAlignment="Center"/>
+                <ProgressBar Height="3" Width="118" Margin="0,13,0,0" BorderThickness="0" IsIndeterminate="True"
+                             Foreground="#165FC9" Background="#E3EAF4"/>
+            </StackPanel>
+        </Grid>
+        <ScrollViewer x:Name="Scroll" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto" CanContentScroll="False" Focusable="False">
+            <StackPanel>
+                <StackPanel x:Name="Rows" Margin="0,1,0,1"/>
+                <Border x:Name="TemperaturePanel" BorderBrush="#DCE4EC" BorderThickness="0,1,0,0"
+                        Background="#F7F9FC" Visibility="Collapsed" Padding="22,15,22,16">
+                    <StackPanel>
+                        <DockPanel LastChildFill="True" Margin="0,0,0,9">
+                            <Border DockPanel.Dock="Right" Background="#E7EDF5" CornerRadius="7" Padding="2">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="Fahrenheit" Content="°F" Style="{StaticResource Units}"
+                                        AutomationProperties.Name="Fahrenheit" Click="ChangeUnits"/>
+                                    <RadioButton x:Name="Celsius" Content="°C" Style="{StaticResource Units}"
+                                        AutomationProperties.Name="Celsius" Click="ChangeUnits"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="Live temperatures" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <StackPanel x:Name="TemperatureRows"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="OtherPanel" BorderBrush="#DCE4EC" BorderThickness="0,1,0,0"
+                        Visibility="Collapsed" Padding="19,11,22,12">
+                    <Expander x:Name="Other" Header="Other fan connections" Foreground="#344B68"
+                              FontSize="14" FontWeight="SemiBold" HorizontalContentAlignment="Stretch"
+                              Expanded="OtherExpanded">
+                        <StackPanel TextElement.FontWeight="Normal" Margin="3,7,0,0">
+                            <TextBlock Text="No speed reading. Try Full speed and listen for a change."
+                                TextWrapping="Wrap" Foreground="#506177" FontSize="13" Margin="0,2,0,6"/>
+                            <StackPanel x:Name="Connections"/>
+                        </StackPanel>
+                    </Expander>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <Border x:Name="Alert" Grid.Row="1" Background="#FFF5E5" Padding="19,12" Visibility="Collapsed">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="Retry" DockPanel.Dock="Right" Click="RetryClick" Padding="12,5" Margin="12,0,0,0"
+                    VerticalAlignment="Center" Background="White" BorderBrush="#DFCCAC" Visibility="Collapsed"
+                    Cursor="Hand" Content="Try again"/>
+                <TextBlock x:Name="Message" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center"
+                    Foreground="#74430C" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

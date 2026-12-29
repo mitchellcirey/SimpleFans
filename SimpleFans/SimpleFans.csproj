@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- The WPF app sets per-monitor DPI in its manifest. Only the notification
+         icon and its menu use Windows Forms, without a Forms startup method. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>fan.ico</ApplicationIcon>
+    <AssemblyName>SimpleFans</AssemblyName>
+    <Product>Simple Fans</Product>
+    <Description>Simple Fans</Description>
+    <Company>Simple Fans</Company>
+    <Version>1.1.0</Version>
+    <StartupObject>SimpleFans.Program</StartupObject>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms;System.Drawing"/>
+    <Resource Include="fan.ico"/>
+    <Resource Include="warm.ico;hot.ico"/>
+    <EmbeddedResource Include="Notices.txt"/>
+  </ItemGroup>
+  <Target Name="OmitUnixHelpers" BeforeTargets="_ComputeFilesToBundle">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Filename)'=='MonoPosixHelper' or '%(ResolvedFileToPublish.Filename)'=='libMonoPosixHelper'"/>
+    </ItemGroup>
+  </Target>
+</Project>
