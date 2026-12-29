@@ -1,41 +1,41 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Threading;
 
 namespace SimpleFans;
 
 public partial class MainWindow
 {
     private readonly Dictionary<int,ConnectionRow> _connections=[];
+    private int _fullConnections=-1;
     private sealed record ConnectionRow(RadioButton Auto,RadioButton Full,TextBlock Note)
     {
         public int Pending;
     }
-    private void OtherExpanded(object? sender,RoutedEventArgs args)
-    {
-        // Keep the newly revealed switches in view on smaller screens.
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>Other.BringIntoView()));
-    }
     private ConnectionRow AddConnection(int id)
     {
-        var line=new DockPanel {Margin=new Thickness(0,4,0,4)};
+        var line=new DockPanel {Margin=new Thickness(0,6,0,6)};
         var options=new StackPanel {Orientation=Orientation.Horizontal};
-        var background=new Border {Padding=new Thickness(2),CornerRadius=new CornerRadius(7),
-            Background=new SolidColorBrush(Color.FromRgb(232,238,246)),Child=options};
+        var background=new Border {Padding=new Thickness(3),CornerRadius=new CornerRadius(7),
+            VerticalAlignment=VerticalAlignment.Center,Child=options};
+        background.SetResourceReference(Border.BackgroundProperty,"ControlBg");
         DockPanel.SetDock(background,Dock.Right);
         line.Children.Add(background);
-        var label=new StackPanel {VerticalAlignment=VerticalAlignment.Center};
-        label.Children.Add(new TextBlock {Text=$"Plug {id}",FontWeight=FontWeights.SemiBold});
-        var note=new TextBlock {FontSize=12,Foreground=new SolidColorBrush(Color.FromRgb(169,68,10)),
-            TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed};
+        var label=new StackPanel {VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};
+        var name=new TextBlock {Text=$"Plug {id}",FontWeight=FontWeights.SemiBold,FontSize=13};
+        name.SetResourceReference(TextBlock.ForegroundProperty,"TextMain");
+        label.Children.Add(name);
+        var note=new TextBlock {FontSize=12,TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed};
+        note.SetResourceReference(TextBlock.ForegroundProperty,"WarmText");
         label.Children.Add(note);
         line.Children.Add(label);
-        Connections.Children.Add(line);
+        var divider=new Border {Child=line,BorderThickness=new Thickness(0,Connections.Children.Count==0 ? 0 : 1,0,0)};
+        divider.SetResourceReference(Border.BorderBrushProperty,"Line");
+        Connections.Children.Add(divider);
         RadioButton Button(string title)
         {
-            var button=new RadioButton {Content=title,Style=(Style)FindResource("Units"),MinWidth=62,FontSize=13};
+            var button=new RadioButton {Content=title};
+            button.SetResourceReference(FrameworkElement.StyleProperty,"Segment");
             AutomationProperties.SetName(button,$"Plug {id} {title}");
             options.Children.Add(button);
             return button;
@@ -53,9 +53,15 @@ public partial class MainWindow
             Connections.Children.Clear();
             foreach(var plug in plugs) _connections.Add(plug.Id,AddConnection(plug.Id));
         }
-        OtherPanel.Visibility=plugs.Length==0 ? Visibility.Collapsed : Visibility.Visible;
+        if(plugs.Length==0 && OtherNav.IsChecked==true) HomeNav.IsChecked=true;
+        OtherNav.Visibility=plugs.Length==0 ? Visibility.Collapsed : Visibility.Visible;
         int full=plugs.Count(x=>x.Full);
-        Other.Header=full==0 ? "Other fan connections" : $"Other fan connections · {full} on full";
+        if(_fullConnections!=full)
+        {
+            _fullConnections=full;
+            OtherHeading.Text=full==0 ? "Other fan connections" : $"Other fan connections · {full} at full speed";
+            OtherNav.Content=full==0 ? "Other fans" : $"Other fans ({full})";
+        }
         foreach(var plug in plugs)
         {
             var row=_connections[plug.Id];

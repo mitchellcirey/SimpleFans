@@ -59,25 +59,26 @@ internal static partial class TestRunner
             {
                 window.StartInTray();
                 var sw=Stopwatch.StartNew();
-                while(sw.ElapsedMilliseconds<9000 && window.Rows.Children.Count<3) await Task.Delay(100);
-                Test(!window.IsVisible && window.Rows.Children.Count==3,
+                while(sw.ElapsedMilliseconds<9000 && window.Rows.Children.Count<2) await Task.Delay(100);
+                Test(!window.IsVisible && window.Rows.Children.Count==2,
                     "Auto starts monitoring without showing the window");
                 window.Reveal();
                 await Task.Delay(300);
+                CheckTitleBar(window);
                 var row=(FanRow)window.Rows.Children[0];
                 Test(window.IsVisible && row.AutoOption.IsChecked==true && window.Connections.Children.Count==4,
                     "Tray opens the fan controls in Auto");
                 row.Speed.Value=84;
                 row.ManualOption.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(600);
-                window.WindowState=WindowState.Minimized;
+                window.MinimizeButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(8700);
-                Test(!window.IsVisible && row.ManualOption.IsChecked==true && window.Scroll.IsEnabled,
+                Test(!window.IsVisible && row.ManualOption.IsChecked==true && window.FanPanel.IsEnabled,
                     "Minimize keeps the worker alive past the safety timeout");
                 window.Reveal();
                 await Task.Delay(200);
                 Test(window.IsVisible && window.WindowState==WindowState.Normal,"Reopen restores the window");
-                window.Close();
+                window.CloseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(200);
                 Test(!window.IsVisible && row.ManualOption.IsChecked==true && !app.Dispatcher.HasShutdownStarted,
                     "X hides, preserving the current speed");
@@ -85,7 +86,7 @@ internal static partial class TestRunner
                 row.AutoOption.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(450);
                 Test(row.AutoOption.IsChecked==true && row.Speed.IsEnabled,"Still responds to Auto after restoring twice");
-                window.Close();
+                window.CloseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 code=0;
             }
             catch(Exception ex) {Console.WriteLine(ex);}
@@ -374,43 +375,44 @@ internal static partial class TestRunner
         var w=new MainWindow(true);
         var content=w.Body;
         w.Content=null;
-        Picture(content,416,1,"waiting");
+        Picture(content,716,1,"waiting");
         var set=new FakeSet();
         using var loop=new ControlLoop(set);
         Snapshot frame=loop.Tick(null,0);
         w.Present(frame);
-        Picture(content,416,1,"auto");
-        Picture(content,416,1.5,"zoom");
+        Picture(content,716,1,"auto");
+        Picture(content,716,1.5,"zoom");
         Temperature[] temps=[
             new("processor","Processor",Part.Processor,69.5f),new("cores","Processor cores",Part.Cores,63.3f),
             new("graphics","Graphics card",Part.Graphics,47),new("hotspot","Graphics hot spot",Part.HotSpot,47),
             new("socket","Processor base",Part.Socket,42.5f),new("board","Main board",Part.Board,35),
             new("disk","Storage drive",Part.Drive,43)];
         w.Present(frame with {Temperatures=temps});
-        Picture(content,416,1,"temperatures");
+        Picture(content,716,1,"temperatures");
         var version=typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
-        Test(w.VersionLabel.Text=="v"+version && version==ReleaseClient.Current.ToString() &&
+        Test(w.VersionLabel.Text=="Version "+version && version==ReleaseClient.Current.ToString() &&
             w.VersionLabel.ActualWidth>0 && w.VersionLabel.ActualHeight>0,
-            "Version beside the logo matches the running app and update checker");
-        Test(w.OtherPanel.Visibility==Visibility.Visible && !w.Other.IsExpanded &&
-            w.Connections.Children.Count==4,"Other connections stay folded on launch");
-        w.Other.IsExpanded=true;
-        Picture(content,416,1,"expanded");
-        w.Other.IsExpanded=false;
+            "Footer version matches the running app and update checker");
+        Dashboard(w,content,frame with {Temperatures=temps});
+        Test(w.OtherPanel.Visibility==Visibility.Collapsed && w.OtherNav.Visibility==Visibility.Visible &&
+            w.Connections.Children.Count==4,"Other connections stay off the main screen");
+        w.OtherNav.IsChecked=true;
+        Picture(content,716,1,"expanded");
+        w.HomeNav.IsChecked=true;
         Test(w.TemperatureRows.Children.Count==7,"All seven temperature labels");
         w.Celsius.IsChecked=true;
         w.Celsius.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Picture(content,416,1,"celsius");
+        Picture(content,716,1,"celsius");
         temps[0]=temps[0] with{Celsius=79.25f};temps[2]=temps[2] with{Celsius=76};
         temps[3]=temps[3] with{Celsius=102};
         w.Present(frame with{Temperatures=temps});
-        Picture(content,416,1,"warning");
-        Picture(content,416,1.5,"large");
+        Picture(content,716,1,"warning");
+        Picture(content,716,1.5,"large");
         w.Fahrenheit.IsChecked=true;
         w.Fahrenheit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Picture(content,416,1,"warning-f");
+        Picture(content,716,1,"warning-f");
         Test(w.TemperatureRows.Children.Count==7 && temps[3].Level==Heat.Hot && !set.Pc.Owned && !set.Gpu.Owned,"Changing units preserves warning states and fan speeds");
-        var p=(FanRow)w.Rows.Children[0]; var g=(FanRow)w.Rows.Children[2];
+        var p=(FanRow)w.Rows.Children[0]; var g=(FanRow)w.Rows.Children[1];
         Test(p.AutoOption.IsChecked==true && g.AutoOption.IsChecked==true && p.Percent.Text=="84%" && g.Percent.Text=="0%","Auto speeds are real readings");
         int serial=0; Request? submitted=null;
         p.SendRequest=g.SendRequest=(kind,id,speed)=>{submitted=new(kind,id,speed,++serial);return serial;};
@@ -418,7 +420,7 @@ internal static partial class TestRunner
         Test(submitted?.Speed==30 && submitted.Id==100,"Manual on idle card uses minimum");
         w.Present(loop.Tick(submitted,500));
         Test(p.AutoOption.IsChecked==true && g.ManualOption.IsChecked==true,"Modes stay independent");
-        Picture(content,416,1,"manual");
+        Picture(content,716,1,"manual");
         g.Speed.Value=73;
         var dispatcher=new DispatcherFrame();
         var timer=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(370)};
@@ -431,17 +433,17 @@ internal static partial class TestRunner
         w.Present(loop.Tick(submitted,1500));
         set.Pc.Now=new(2100,89,84);
         w.Present(loop.Tick(new("set",2,60,++serial),2000));
-        Picture(content,416,1,"hot");
+        Picture(content,716,1,"hot");
         Test(p.Note.Text.Contains("100%"),"Extra cooling visible");
         set.OtherApp=true;
         w.Present(loop.Tick(null,2500));
-        Picture(content,416,1,"conflict");
+        Picture(content,716,1,"conflict");
         Test(!p.Speed.IsEnabled && !g.Speed.IsEnabled,"Controls disabled in conflict");
         set.OtherApp=false;
         w.Present(new([frame.Fans[1]],"Couldn’t find the PC fan.",++serial));
-        Picture(content,416,1,"partial");
+        Picture(content,716,1,"partial");
         w.Present(new([],"Couldn’t read the fans.",++serial));
-        Picture(content,416,1,"none");
+        Picture(content,716,1,"none");
         Test(w.Retry.Visibility==Visibility.Visible && w.Rows.Children.Count==0,"No dummy controls if sensors unavailable");
         app.Shutdown();
     }

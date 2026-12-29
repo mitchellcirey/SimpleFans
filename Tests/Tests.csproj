@@ -9,6 +9,7 @@
     <Using Remove="System.Windows.Forms;System.Drawing"/>
     <Compile Include="../SimpleFans/*.cs" Link="%(Filename)%(Extension)"/>
     <Page Include="../SimpleFans/*.xaml" Link="%(Filename)%(Extension)"/>
+    <Page Include="../SimpleFans/Controls/*.xaml" Link="Controls/%(Filename)%(Extension)"/>
     <Resource Include="../SimpleFans/fan.ico" Link="fan.ico"/>
     <Resource Include="../SimpleFans/SimpleFans.png" Link="SimpleFans.png"/>
     <Resource Include="../SimpleFans/warm.ico" Link="warm.ico"/>

@@ -13,6 +13,23 @@ internal sealed partial class FanTray
     private bool _clientRunning=true,_checking,_updateNotice,_dialog;
     private UpdateDownload? _ready;
     private Action<UpdateDownload>? _install;
+    internal event Action? UpdateStateChanged;
+    internal bool IsChecking=>_checking;
+    internal string UpdateCaption=>_checking ? "Checking…" :
+        _ready is {} file ? ReadyCaption(file) : "Check for updates";
+    private static string ReadyCaption(UpdateDownload file)=>file.Installed
+        ? $"Install update {file.Release.Version}" : "Show downloaded update";
+
+    internal Task CheckNow()
+    {
+        var dispatcher=_updateTimer.Dispatcher;
+        if(!dispatcher.CheckAccess()) return dispatcher.InvokeAsync(CheckNow).Task.Unwrap();
+        if(_install==null || !_clientRunning || _checking || _dialog) return Task.CompletedTask;
+        if(_ready==null) return CheckUpdates(true);
+        OfferUpdate();
+        return Task.CompletedTask;
+    }
+
     private void AddUpdates(Action<UpdateDownload> install)
     {
         _install=install;
@@ -25,15 +42,16 @@ internal sealed partial class FanTray
     }
     private async Task CheckUpdates(bool manual)
     {
-        if(!_clientRunning || _checking || _dialog) return;
+        if(_install==null || !_clientRunning || _checking || _dialog) return;
         _checking=true;
         _updateTimer.Stop();
         _check.Enabled=false;
-        _check.Text="Checking…";
+        _check.Text=UpdateCaption;
         var token=_end.Token;
         var wait=TimeSpan.FromDays(1);
         try
         {
+            UpdateStateChanged?.Invoke();
             var result=await Task.Run(()=>UpdateDownload.Check(token),token);
             if(token.IsCancellationRequested) return;
             bool fresh=result!=null && result!=_ready;
@@ -44,7 +62,7 @@ internal sealed partial class FanTray
                 if(manual) MessageBox.Show($"Simple Fans {ReleaseClient.Current} is up to date.","Simple Fans");
                 return;
             }
-            _available.Text=result.Installed ? $"Install update {result.Release.Version}…" : "Show downloaded update";
+            _available.Text=ReadyCaption(result)+(result.Installed ? "…" : "");
             if(manual) OfferUpdate();
             else if(fresh && _lastAlert<Environment.TickCount64-60000 && !ReferenceEquals(_icon.Icon,_hot))
             {
@@ -67,12 +85,13 @@ internal sealed partial class FanTray
         finally
         {
             _checking=false;
-            if(_clientRunning)
+            if(_clientRunning && !token.IsCancellationRequested)
             {
                 _check.Enabled=true;
                 _check.Text="Check for updates";
                 _updateTimer.Interval=wait;
                 _updateTimer.Start();
+                UpdateStateChanged?.Invoke();
             }
         }
     }
