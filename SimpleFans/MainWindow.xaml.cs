@@ -23,7 +23,8 @@ public partial class MainWindow : Window
     private bool _closing, _possiblyManual, _asleep, _stale, _quit;
     private int _lastCommand;
     private readonly bool _readOnlyPreview;
-    internal MainWindow(bool preview=false)
+    private bool _cooling;
+    internal MainWindow(bool preview=false,bool updates=true)
     {
         _readOnlyPreview=preview;
         InitializeComponent();
@@ -32,7 +33,7 @@ public partial class MainWindow : Window
         MaxHeight=Math.Max(260,SystemParameters.WorkArea.Height-36);
         Scroll.MaxHeight=MaxHeight-104;
         if(preview) return;
-        _tray=new FanTray(Reveal,Quit);
+        _tray=new FanTray(Reveal,Quit,updates ? InstallUpdate : null);
         StateChanged+=(_,_)=>{
             if(WindowState==WindowState.Minimized && !_closing) Hide();
         };
@@ -74,6 +75,35 @@ public partial class MainWindow : Window
         if(_closing) return;
         _quit=true;
         Close();
+    }
+    private void InstallUpdate(UpdateDownload download)
+    {
+        if(_closing || Program.Ending) return;
+        if(_cooling || _asleep || _stale || _link==null || Scanning.Visibility==Visibility.Visible ||
+           Environment.TickCount64-_lastReport>3500)
+        {
+            MessageBox.Show("Wait for normal temperatures and fresh readings before updating.","Simple Fans");
+            return;
+        }
+        _heartbeat.Stop();
+        _retry.Stop();
+        var link=_link;
+        _link=null;
+        if(link.Stop()!=0)
+        {
+            _tray?.RestoreFailed();
+            ShowMessage("Couldn’t confirm Auto. Restart your PC to be sure.",false);
+            return;
+        }
+        _possiblyManual=false;
+        try { download.LaunchSetup(); }
+        catch
+        {
+            Connect();
+            MessageBox.Show("Couldn’t open the update. Check for updates again.","Simple Fans");
+            return;
+        }
+        Quit();
     }
     private void Connect()
     {
@@ -157,6 +187,8 @@ public partial class MainWindow : Window
     }
     internal void Present(Snapshot snapshot)
     {
+        _cooling=(snapshot.Temperatures?.Any(t=>t.Level==Heat.Hot)??false) ||
+            snapshot.Fans.Any(f=>f.Extra && f.Target==null);
         Scanning.Visibility=Visibility.Collapsed;
         Scroll.Visibility=snapshot.Fans.Length==0 && !(snapshot.Temperatures?.Length>0) && !(snapshot.Plugs?.Length>0)
             ? Visibility.Collapsed : Visibility.Visible;

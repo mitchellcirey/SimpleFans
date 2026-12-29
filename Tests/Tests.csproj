@@ -12,5 +12,6 @@
     <Resource Include="../SimpleFans/fan.ico" Link="fan.ico"/>
     <Resource Include="../SimpleFans/warm.ico" Link="warm.ico"/>
     <Resource Include="../SimpleFans/hot.ico" Link="hot.ico"/>
+    <EmbeddedResource Include="../SimpleFans/UpdateKey.txt" LogicalName="SimpleFans.UpdateKey"/>
   </ItemGroup>
 </Project>

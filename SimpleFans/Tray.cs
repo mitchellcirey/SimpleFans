@@ -4,7 +4,7 @@ using Forms=System.Windows.Forms;
 
 namespace SimpleFans;
 
-internal sealed class FanTray : IDisposable
+internal sealed partial class FanTray : IDisposable
 {
     private readonly Icon _blue=Load("fan"),_warm=Load("warm"),_hot=Load("hot");
     private readonly Forms.NotifyIcon _icon=new();
@@ -20,11 +20,12 @@ internal sealed class FanTray : IDisposable
         using var source=new Icon(stream,32,32);
         return (Icon)source.Clone();
     }
-    public FanTray(Action open,Action quit)
+    public FanTray(Action open,Action quit,Action<UpdateDownload>? install)
     {
         _open=open;
         _menu.Items.Add("Open Simple Fans",null,(_,_)=>open());
         _menu.Items.Add(_startup);
+        if(install!=null) AddUpdates(install);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("Exit Simple Fans",null,(_,_)=>quit());
         _menu.Opening+=(_,_)=>{
@@ -42,7 +43,7 @@ internal sealed class FanTray : IDisposable
         _icon.Text="Simple Fans · Finding fans…";
         _icon.ContextMenuStrip=_menu;
         _icon.MouseClick+=(_,e)=>{ if(e.Button==Forms.MouseButtons.Left) _open(); };
-        _icon.BalloonTipClicked+=(_,_)=>_open();
+        _icon.BalloonTipClicked+=(_,_)=>{ if(_updateNotice) OfferUpdate(); else _open(); };
         _icon.Visible=true;
     }
     private void Display(Icon icon,string text)
@@ -55,11 +56,13 @@ internal sealed class FanTray : IDisposable
     {
         Display(_warm,"Simple Fans · Checking fans…");
         if(!lost || _warned) return;
+        _updateNotice=false;
         _warned=true;
         _icon.ShowBalloonTip(7000,"Simple Fans","Couldn’t read the fans. Checking again.",Forms.ToolTipIcon.Warning);
     }
     public void RestoreFailed()
     {
+        _updateNotice=false;
         Display(_hot,"Simple Fans · Couldn’t confirm Auto");
         _icon.ShowBalloonTip(10000,"Simple Fans","Couldn’t confirm Auto. Restart your PC to be sure.",Forms.ToolTipIcon.Error);
     }
@@ -85,6 +88,7 @@ internal sealed class FanTray : IDisposable
         {
             _lastAlert=now;
             _warned=true;
+            _updateNotice=false;
             _icon.ShowBalloonTip(8000,"Simple Fans",s.Message ?? "Check the fan readings.",Forms.ToolTipIcon.Warning);
         }
         if(!hot) { _hotStart=null; return; }
@@ -92,12 +96,17 @@ internal sealed class FanTray : IDisposable
         if(!visible && now-_hotStart>=8000 && now-_lastAlert>=300000)
         {
             _lastAlert=now;
+            _updateNotice=false;
             _icon.ShowBalloonTip(9000,"Simple Fans · Running hot",
                 $"{high!.Name} reached {high.Value(fahrenheit)}. Click to check your fans.",Forms.ToolTipIcon.Warning);
         }
     }
     public void Dispose()
     {
+        _updateTimer.Stop();
+        _end.Cancel();
+        _end.Dispose();
+        _clientRunning=false;
         _icon.Visible=false;
         _icon.Dispose(); _menu.Dispose();
         _hot.Dispose(); _warm.Dispose(); _blue.Dispose();
