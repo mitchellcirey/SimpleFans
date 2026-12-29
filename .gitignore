@@ -1,0 +1,21 @@
+# Compiled files and local test output
+[Bb]in/
+[Oo]bj/
+/out/
+/TestResults/
+screenshots/
+*.log
+*.exe
+*.pdb
+*.dll
+
+# Local settings
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+.env
+.env.*
+Thumbs.db
+Desktop.ini

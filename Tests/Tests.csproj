@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <StartupObject>SimpleFans.TestRunner</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms;System.Drawing"/>
+    <Compile Include="../SimpleFans/*.cs" Link="%(Filename)%(Extension)"/>
+    <Page Include="../SimpleFans/*.xaml" Link="%(Filename)%(Extension)"/>
+    <Resource Include="../SimpleFans/fan.ico" Link="fan.ico"/>
+    <Resource Include="../SimpleFans/warm.ico" Link="warm.ico"/>
+    <Resource Include="../SimpleFans/hot.ico" Link="hot.ico"/>
+  </ItemGroup>
+</Project>
