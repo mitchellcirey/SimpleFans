@@ -5,7 +5,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace SimpleFans;
@@ -28,13 +27,12 @@ public partial class MainWindow : Window
     {
         _readOnlyPreview=preview;
         InitializeComponent();
-        VersionLabel.Text="v"+ReleaseClient.Current;
-        Fahrenheit.IsChecked=_useFahrenheit;
-        Celsius.IsChecked=!_useFahrenheit;
-        MaxHeight=Math.Max(260,SystemParameters.WorkArea.Height-36);
-        Scroll.MaxHeight=MaxHeight-159; // Leave room for the title, logo and alert.
+        PrepareDashboard(preview,updates);
         if(preview) return;
         _tray=new FanTray(Reveal,Quit,updates ? InstallUpdate : null);
+        _tray.SetDark(_dark);
+        _tray.UpdateStateChanged+=RefreshUpdateButton;
+        Activated+=(_,_)=>{ if(SettingsNav.IsChecked==true) RefreshStartup(); };
         StateChanged+=(_,_)=>{
             if(WindowState==WindowState.Minimized && !_closing) Hide();
         };
@@ -80,7 +78,7 @@ public partial class MainWindow : Window
     private void InstallUpdate(UpdateDownload download)
     {
         if(_closing || Program.Ending) return;
-        if(_cooling || _asleep || _stale || _link==null || Scanning.Visibility==Visibility.Visible ||
+        if(_cooling || _asleep || _stale || _link==null || !_received ||
            Environment.TickCount64-_lastReport>3500)
         {
             MessageBox.Show("Wait for normal temperatures and fresh readings before updating.","Simple Fans");
@@ -92,8 +90,7 @@ public partial class MainWindow : Window
         _link=null;
         if(link.Stop()!=0)
         {
-            _tray?.RestoreFailed();
-            ShowMessage("Couldn’t confirm Auto. Restart your PC to be sure.",false);
+            RestoreFailed();
             return;
         }
         _possiblyManual=false;
@@ -113,9 +110,8 @@ public partial class MainWindow : Window
         _missingSince=null;
         _rows.Clear(); Rows.Children.Clear();
         ShowTemperatures([]);
-        ShowConnections([],0);
-        Alert.Visibility=Scroll.Visibility=Visibility.Collapsed;
-        Scanning.Visibility=Visibility.Visible;
+        Alert.Visibility=Visibility.Collapsed;
+        WaitForData(true);
         _lastCommand=0;
         _stale=false;
         _lastReport=Environment.TickCount64;
@@ -125,7 +121,7 @@ public partial class MainWindow : Window
             if(_closing || _link!=link) return;
             _lastReport=Environment.TickCount64;
             _stale=false;
-            Scroll.IsEnabled=true;
+            FanPanel.IsEnabled=OtherPanel.IsEnabled=true;
             if(snapshot.Serial>=_lastCommand) _possiblyManual=snapshot.Controlling;
             bool missing=!snapshot.Fans.Any(f=>f.Id!=100) || !snapshot.Fans.Any(f=>f.Id==100) ||
                 snapshot.Fans.Any(f=>!f.Ready && f.Note is "Waiting for a reading…" or "View only");
@@ -159,17 +155,18 @@ public partial class MainWindow : Window
             RetryClick(this,new RoutedEventArgs());
             return;
         }
-        if(sinceReport>(Scanning.Visibility==Visibility.Visible ? 25000 : 12000))
+        if(sinceReport>(_received ? 12000 : 25000))
         {
             Disconnected(2);
             return;
         }
-        if(sinceReport>3500 && !_stale && Scroll.Visibility==Visibility.Visible)
+        if(sinceReport>3500 && !_stale && _received)
         {
             _stale=true;
             _link.Send("reset");
             _tray?.Waiting(true);
-            Scroll.IsEnabled=false;
+            FanPanel.IsEnabled=OtherPanel.IsEnabled=false;
+            Health("Readings lost","WarmText");
             ShowTemperatures(_lastTemperatures.Select(t=>t with {Celsius=null}).ToArray());
             ShowMessage("Waiting for fresh readings…",false);
         }
@@ -190,9 +187,13 @@ public partial class MainWindow : Window
     {
         _cooling=(snapshot.Temperatures?.Any(t=>t.Level==Heat.Hot)??false) ||
             snapshot.Fans.Any(f=>f.Extra && f.Target==null);
-        Scanning.Visibility=Visibility.Collapsed;
-        Scroll.Visibility=snapshot.Fans.Length==0 && !(snapshot.Temperatures?.Length>0) && !(snapshot.Plugs?.Length>0)
-            ? Visibility.Collapsed : Visibility.Visible;
+        _received=true;
+        _snapshot=snapshot;
+        bool any=snapshot.Fans.Length>0 || snapshot.Temperatures?.Length>0;
+        Scanning.Visibility=any ? Visibility.Collapsed : Visibility.Visible;
+        Readings.Visibility=any ? Visibility.Visible : Visibility.Collapsed;
+        if(!any) { ScanText.Text="No readings"; Progress.Visibility=Visibility.Collapsed; }
+        FanPanel.Visibility=snapshot.Fans.Length>0 ? Visibility.Visible : Visibility.Collapsed;
         if(!_rows.Keys.SequenceEqual(snapshot.Fans.Select(f=>f.Id)))
         {
             Rows.Children.Clear();
@@ -200,16 +201,17 @@ public partial class MainWindow : Window
             _rows.Clear();
             foreach(var f in snapshot.Fans)
             {
-                if(_rows.Count>0) Rows.Children.Add(new Border { Height=1, Margin=new Thickness(22,0,22,0),
-                    Background=new SolidColorBrush(Color.FromRgb(224,230,238)) });
-                if(!oldRows.TryGetValue(f.Id,out var row)) row=new FanRow { SendRequest=Submit };
+                if(!oldRows.TryGetValue(f.Id,out var row))
+                    row=new FanRow { SendRequest=Submit,Margin=new Thickness(5,0,5,10) };
                 _rows.Add(f.Id,row);
                 Rows.Children.Add(row);
             }
+            AdjustColumns();
         }
         foreach(var f in snapshot.Fans) _rows[f.Id].Present(f,snapshot.Serial);
         ShowConnections(snapshot.Plugs ?? [],snapshot.Serial);
         ShowTemperatures(snapshot.Temperatures ?? []);
+        RefreshHealth();
         _tray?.Update(snapshot,_useFahrenheit,IsVisible);
         ShowMessage(snapshot.Message,!snapshot.Fans.Any(f=>f.Id!=100) || !snapshot.Fans.Any(f=>f.Id==100));
     }
@@ -219,20 +221,26 @@ public partial class MainWindow : Window
         Retry.Visibility=retry ? Visibility.Visible : Visibility.Collapsed;
         Alert.Visibility=message==null ? Visibility.Collapsed : Visibility.Visible;
     }
+    private void RestoreFailed()
+    {
+        WaitForData(false);
+        Health("Check Auto","HotText");
+        ShowMessage("Couldn’t confirm Auto. Restart your PC to be sure.",false);
+        _tray?.RestoreFailed();
+    }
     private void Disconnected(int code)
     {
         _heartbeat.Stop();
         var link=_link;
         _link=null;
         int closed=link?.Stop() ?? 0;
-        Scanning.Visibility=Scroll.Visibility=Visibility.Collapsed;
         if(code==3 || closed==3 || (_possiblyManual && (code==5 || closed!=0)))
         {
-            ShowMessage("Couldn’t confirm Auto. Restart your PC to be sure.",false);
-            _tray?.RestoreFailed();
+            RestoreFailed();
         }
         else
         {
+            WaitForData(false);
             _possiblyManual=false;
             ShowMessage(code==4 ? "Simple Fans is already open." : "Couldn’t read the fans.",true);
             _tray?.Waiting(code!=4);
@@ -246,8 +254,7 @@ public partial class MainWindow : Window
         _link=null;
         if((link?.Stop() ?? 0)!=0 && _possiblyManual)
         {
-            _tray?.RestoreFailed();
-            ShowMessage("Couldn’t confirm Auto. Restart your PC to be sure.",false);
+            RestoreFailed();
             return;
         }
         _possiblyManual=false;
@@ -260,6 +267,7 @@ public partial class MainWindow : Window
         {
             _link?.Send("reset");
             _asleep=message==0x0218;
+            if(_asleep) Health("Checking…","TextDim");
         }
         else if(message==0x0218 && (wParam==7 || wParam==18) && _asleep)
         {
