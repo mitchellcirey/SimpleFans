@@ -12,13 +12,13 @@
     <Product>Simple Fans</Product>
     <Description>Simple Fans</Description>
     <Company>Simple Fans</Company>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <StartupObject>SimpleFans.Program</StartupObject>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms;System.Drawing"/>
-    <Resource Include="fan.ico"/>
+    <Resource Include="fan.ico;SimpleFans.png"/>
     <Resource Include="warm.ico;hot.ico"/>
     <EmbeddedResource Include="Notices.txt"/>
     <EmbeddedResource Include="UpdateKey.txt" LogicalName="SimpleFans.UpdateKey"/>
