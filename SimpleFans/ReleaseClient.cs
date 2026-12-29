@@ -89,9 +89,11 @@ internal sealed class ReleaseClient : IDisposable
     {
         using var limit=CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(25));
-        using var req=new HttpRequestMessage(HttpMethod.Get,Latest);
+        // A cached "latest" response can hide a release that just went live.
+        string stamp=DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        using var req=new HttpRequestMessage(HttpMethod.Get,Latest+"?check="+stamp);
         req.Headers.Accept.ParseAdd("application/vnd.github+json");
-        req.Headers.CacheControl=new(){NoCache=true};
+        req.Headers.CacheControl=new(){NoCache=true,NoStore=true};
         using var response=await _http.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,limit.Token)
             .ConfigureAwait(false);
         if(response.StatusCode!=HttpStatusCode.OK) throw new HttpRequestException();

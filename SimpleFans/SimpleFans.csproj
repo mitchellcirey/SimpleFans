@@ -12,7 +12,6 @@
     <Product>Simple Fans</Product>
     <Description>Simple Fans</Description>
     <Company>Simple Fans</Company>
-    <Version>1.2.1</Version>
     <StartupObject>SimpleFans.Program</StartupObject>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>

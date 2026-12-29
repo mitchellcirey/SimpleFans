@@ -27,22 +27,22 @@ internal static partial class TestRunner
     }
     private static async Task UpdateTests()
     {
-        var old=new Version(1,1,0);
-        var current=new Version(1,2,0);
+        var old=new Version(1,2,9);
+        var current=new Version(1,2,10);
         using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var pub=key.ExportSubjectPublicKeyInfo();
         byte[] app=Encoding.ASCII.GetBytes("Sample portable file");
         byte[] setup=Encoding.ASCII.GetBytes("Sample setup file");
-        const string url="https://github.com/mitchellcirey/SimpleFans/releases/download/v1.2.0/";
+        const string url="https://github.com/mitchellcirey/SimpleFans/releases/download/v1.2.10/";
         static string Hash(byte[] data)=>Convert.ToHexStringLower(SHA256.HashData(data));
-        var canonical=$"mitchellcirey/SimpleFans/1\nv1.2.0\nSimpleFans.exe {app.Length} {Hash(app)}\nSetUpSimpleFans.exe {setup.Length} {Hash(setup)}";
+        var canonical=$"mitchellcirey/SimpleFans/1\nv1.2.10\nSimpleFans.exe {app.Length} {Hash(app)}\nSetUpSimpleFans.exe {setup.Length} {Hash(setup)}";
         var signature=Convert.ToBase64String(key.SignData(Encoding.ASCII.GetBytes(canonical),HashAlgorithmName.SHA256));
         static object Asset(string file,byte[] data)=>new {
             name=file,size=data.Length,state="uploaded",digest="sha256:"+Hash(data),browser_download_url=url+file
         };
         string notes="Release notes\n\n<!-- SimpleFans-v1 "+signature+" -->";
         string json=JsonSerializer.Serialize(new {
-            tag_name="v1.2.0",prerelease=false,draft=false,body=notes,
+            tag_name="v1.2.10",prerelease=false,draft=false,body=notes,
             assets=new[]{Asset("SimpleFans.exe",app),Asset("SetUpSimpleFans.exe",setup)}
         },new JsonSerializerOptions {Encoder=System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping});
         NewRelease? Read(string text,Version v)=>ReleaseClient.Parse(Encoding.UTF8.GetBytes(text),v,pub);
@@ -57,8 +57,8 @@ internal static partial class TestRunner
         Test(Read(json,current)==null && Read(json,new Version(2,0,0))==null,"Current or older releases are skipped");
         Test(Read(json.Replace("\"draft\":false","\"draft\":true"),old)==null &&
              Read(json.Replace("\"prerelease\":false","\"prerelease\":true"),old)==null,"Never offers drafts or previews");
-        Reject(json.Replace("v1.2.0","v1.2.0-beta"),"Rejects a nonstandard tag");
-        Reject(json.Replace("v1.2.0","v1.2.1"),"Rejects relabelled versions");
+        Reject(json.Replace("v1.2.10","v1.2.10-beta"),"Rejects a nonstandard tag");
+        Reject(json.Replace("v1.2.10","v1.2.11"),"Rejects relabelled versions");
         Reject(json.Replace("github.com/","github.com.invalid/"),"Rejects unrelated asset hosts");
         Reject(json.Replace("SimpleFans-v1","other"),"No download without publisher signature");
         Reject(json.Replace(Hash(app),Hash(setup)),"Changing one digest invalidates both files");
@@ -74,8 +74,12 @@ internal static partial class TestRunner
             catch(InvalidDataException) {rejected=true;}
             Test(rejected,"A different publisher cannot sign an update");
         }
+        long before=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var server=new Server(u=>u.AbsoluteUri switch {
-            ReleaseClient.Latest=>Response(Encoding.UTF8.GetBytes(json)),
+            _ when u.GetLeftPart(UriPartial.Path)==ReleaseClient.Latest &&
+                u.Query.StartsWith("?check=",StringComparison.Ordinal) &&
+                long.TryParse(u.Query[7..],out long stamp) && stamp>=before &&
+                stamp<=DateTimeOffset.UtcNow.ToUnixTimeSeconds()=>Response(Encoding.UTF8.GetBytes(json)),
             url+"SimpleFans.exe"=>Go("https://release-assets.githubusercontent.com/asset"),
             "https://release-assets.githubusercontent.com/asset"=>Response(app),
             url+"SetUpSimpleFans.exe"=>Response(setup),
@@ -84,7 +88,7 @@ internal static partial class TestRunner
         using var client=new ReleaseClient(server,pub);
         var token=CancellationToken.None;
         var release=await client.LatestAsync(old,token) ?? throw new Exception();
-        Test(release.Version==current && server.Requests==1,"New stable release detected");
+        Test(release.Version==current && server.Requests==1,"Fresh check finds the next patch from 1.2.9 to 1.2.10");
         var folder=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,"update-tests",Guid.NewGuid().ToString("N")));
         var portable=await UpdateDownload.Save(client,release,false,folder.FullName,token);
         Test(File.ReadAllBytes(portable.PathOnDisk).SequenceEqual(app) && !portable.Installed,
