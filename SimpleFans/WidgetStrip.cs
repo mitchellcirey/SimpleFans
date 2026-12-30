@@ -3,151 +3,172 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace SimpleFans;
 
-// This view only receives the dashboard's snapshot. It never polls the hardware.
+// The preview and floating window render the same dashboard readings at native size.
 internal sealed class WidgetStrip : Border
 {
-    // A narrow stroke behind the glyphs keeps text legible on both white and black
-    // windows. The real text remains available to Windows accessibility tools.
-    private sealed class Label : Decorator
+    private sealed class Slot : Grid
     {
-        private static readonly DependencyProperty OutlineProperty=DependencyProperty.Register(
-            "Outline",typeof(Pen),typeof(Label),new FrameworkPropertyMetadata(null,FrameworkPropertyMetadataOptions.AffectsRender));
-        private readonly TextBlock _text;
-        public Label(double size,FontWeight weight,bool number=false)
-        {
-            Child=_text=new TextBlock {FontSize=size,FontWeight=weight};
-            if(number)
-            {
-                _text.HorizontalAlignment=HorizontalAlignment.Right;
-                Typography.SetNumeralAlignment(_text,FontNumeralAlignment.Tabular);
-            }
-            SetResourceReference(OutlineProperty,"Outline");
-        }
-        public void Color(string key)=>_text.SetResourceReference(TextBlock.ForegroundProperty,key);
-        public string Text
-        {
-            set
-            {
-                if(_text.Text==value) return;
-                _text.Text=value;
-                InvalidateVisual();
-            }
-        }
-        protected override void OnRender(DrawingContext dc)
-        {
-            if(GetValue(OutlineProperty) is not Pen {Thickness:>0} pen || _text.Text.Length==0) return;
-            var face=new Typeface(_text.FontFamily,_text.FontStyle,_text.FontWeight,_text.FontStretch);
-            var text=new FormattedText(_text.Text,_text.Language.GetSpecificCulture(),_text.FlowDirection,face,
-                _text.FontSize,pen.Brush,null,TextFormattingMode.Display,VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            var offset=VisualTreeHelper.GetOffset(_text);
-            dc.DrawGeometry(pen.Brush,pen,text.BuildGeometry(new Point(offset.X,offset.Y)));
-        }
-    }
-
-    private sealed class Slot : StackPanel
-    {
-        private readonly Label _label=new(13,FontWeights.SemiBold);
-        private readonly Label _value=new(14,FontWeights.Bold,true);
-        private readonly Label _warning=new(12,FontWeights.Bold);
-        private readonly Border _badge=new() { CornerRadius=new CornerRadius(4),
-            Padding=new Thickness(4,1,4,2),Margin=new Thickness(5,0,0,0) };
+        private readonly TextBlock _label=new(),_value=new(),_warning=new();
+        private readonly Border _rule=new(){Width=1,VerticalAlignment=VerticalAlignment.Center};
         private WidgetReading? _last;
+
         public Slot()
         {
-            Orientation=Orientation.Horizontal;
-            _label.Color("TextSoft");
-            _badge.Child=_warning;
-            _value.Margin=new Thickness(5,0,0,1);
-            foreach(FrameworkElement element in new FrameworkElement[]{_label,_badge,_value})
+            int column=0;
+            foreach(var element in new FrameworkElement[]{_rule,_label,_warning,_value})
             {
-                element.VerticalAlignment=VerticalAlignment.Center;
-                Children.Add(element);
+                ColumnDefinitions.Add(new(){Width=GridLength.Auto});
+                FrameworkElement cell=element is TextBlock ? new Border {Child=element} : element;
+                SetColumn(cell,column++);
+                cell.VerticalAlignment=VerticalAlignment.Center;
+                Children.Add(cell);
             }
+            _value.TextAlignment=TextAlignment.Right;
+            Typography.SetNumeralAlignment(_value,FontNumeralAlignment.Tabular);
         }
-        public void Set(WidgetReading reading,bool useF)
+        public void Configure(WidgetStrip parent,WidgetOptions style,int index)
         {
-            if(_last==reading) return;
+            _last=null;
+            var names=style.Names!=WidgetNames.Off;
+            _rule.Visibility=index==0 || style.Stacked || !style.Border ? Visibility.Collapsed : Visibility.Visible;
+            _rule.Height=style.Size*.85;
+            _rule.Background=parent.Ink(WidgetInk.Border);
+            _rule.Margin=new Thickness(2,0,12,0);
+            _label.Visibility=names ? Visibility.Visible : Visibility.Collapsed;
+            _label.Foreground=parent.Ink(WidgetInk.Names);
+            _label.FontSize=Math.Round(style.Size*.79);
+            _label.FontWeight=style.Bold ? FontWeights.SemiBold : FontWeights.Normal;
+            _label.Margin=new Thickness(0,0,8,0);
+            _warning.FontSize=Math.Round(style.Size*.75);
+            _warning.FontWeight=FontWeights.Bold;
+            _warning.Margin=new Thickness(0,0,7,0);
+            _value.FontSize=style.Size;
+            _value.FontWeight=style.Bold ? FontWeights.Bold : FontWeights.Normal;
+            ColumnDefinitions[1].SharedSizeGroup=style.Stacked ? "PartNames" : null;
+            ColumnDefinitions[3].SharedSizeGroup=style.Stacked ? "Numbers" : null;
+            Margin=new Thickness(5,2,5,2);
+            parent.Shadow(_label,WidgetInk.Names);
+        }
+        public void Set(WidgetStrip parent,WidgetReading reading)
+        {
+            if(reading==_last) return;
             if(_last?.Label!=reading.Label) _label.Text=reading.Label;
             if(_last?.Level!=reading.Level)
             {
-                bool hot=reading.Level==Heat.Hot;
-                string color=hot ? "HotText" : reading.Level==Heat.Warm ? "WarmText" : "Good";
-                _value.Color(color);
-                _warning.Color(color);
-                _warning.Text=hot ? "Hot" : "Warm";
-                _badge.SetResourceReference(Border.BackgroundProperty,hot ? "HotBg" : "WarmBg");
-                _badge.Visibility=reading.Level>=Heat.Warm ? Visibility.Visible : Visibility.Collapsed;
+                var ink=reading.Level switch
+                {
+                    Heat.Hot=>WidgetInk.Hot,Heat.Warm=>WidgetInk.Warm,
+                    Heat.Missing=>WidgetInk.Names,_=>WidgetInk.Normal
+                };
+                _value.Foreground=_warning.Foreground=parent.Ink(ink);
+                _warning.Text=reading.Level==Heat.Hot ? "Hot" : "Warm";
+                _warning.Visibility=reading.Level>=Heat.Warm ? Visibility.Visible : Visibility.Collapsed;
+                parent.Shadow(_value,ink);
+                parent.Shadow(_warning,ink);
             }
-            _value.MinWidth=useF ? 38 : 32;
             _value.Text=reading.Value;
             _last=reading;
         }
     }
-    private readonly Slot _left=new(),_right=new();
-    private readonly Border _divider=new(){ Width=1,Height=14,Margin=new Thickness(10,0,10,0) };
-    private readonly Label _notice=new(12,FontWeights.SemiBold){VerticalAlignment=VerticalAlignment.Center};
-    private bool? _dark,_filled;
+    private readonly WrapPanel _row=new();
+    private readonly List<Slot> _slots=[];
+    private readonly TextBlock _notice=new(){FontWeight=FontWeights.SemiBold,Margin=new Thickness(5,2,5,2)};
+    private readonly Dictionary<WidgetInk,SolidColorBrush> _inks=new();
+    private WidgetOptions? _style;
+    private bool _dark,_moving;
+    private static readonly DropShadowEffect DarkShade=Shade(Colors.Black,3,1),LightShade=Shade(Colors.White,3,1);
+    private static readonly DropShadowEffect DarkGlow=Shade(Colors.Black,3,0),LightGlow=Shade(Colors.White,3,0);
     internal bool Hot {get;private set;}
     internal string Summary {get;private set;}="";
 
     internal WidgetStrip()
     {
-        CornerRadius=new CornerRadius(9);
-        BorderThickness=new Thickness(1);
-        Padding=new Thickness(10,0,10,0);
-        Height=31;
         UseLayoutRounding=true;
         SnapsToDevicePixels=true;
-        TextElement.SetFontFamily(this,new FontFamily("Segoe UI"));
         TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
-        SetResourceReference(BackgroundProperty,"TopBar");
-        SetResourceReference(BorderBrushProperty,"TrackBase");
-        _divider.SetResourceReference(BackgroundProperty,"TrackBase");
-        _notice.Color("TextSoft");
-        var row=new StackPanel {Orientation=Orientation.Horizontal};
-        row.Children.Add(_left);
-        row.Children.Add(_divider);
-        row.Children.Add(_right);
-        row.Children.Add(_notice);
-        Child=new Viewbox {Child=row,MaxWidth=288,StretchDirection=StretchDirection.DownOnly};
+        TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);
+        Grid.SetIsSharedSizeScope(_row,true);
+        _row.Children.Add(_notice);
+        Child=_row;
     }
-
-    private void ApplyStyle(bool dark,bool filled)
+    private static DropShadowEffect Shade(Color color,double blur,double offset)
     {
-        if(_dark==dark && _filled==filled) return;
+        var effect=new DropShadowEffect {Color=color,BlurRadius=blur,ShadowDepth=offset,Direction=270,Opacity=1};
+        effect.Freeze();
+        return effect;
+    }
+    private SolidColorBrush Ink(WidgetInk role)=>_inks[role];
+    private void Shadow(TextBlock text,WidgetInk role)
+    {
+        var c=Ink(role).Color;
+        bool light=c.R*3+c.G*6+c.B>1300;
+        text.Effect=_style!.Shadow ? (light ? DarkShade : LightShade) : null;
+        if(text.Parent is Border cell)
+            cell.Effect=_style.Shadow && (!_style.Filled || _style.Opacity<75) ? (light ? DarkGlow : LightGlow) : null;
+    }
+    private void Frame()
+    {
+        if(_style==null) return;
+        BorderThickness=new Thickness(_moving || _style.Border ? 1 : 0);
+        BorderBrush=_moving ? Brushes.Gold : Ink(Hot ? WidgetInk.Hot : WidgetInk.Border);
+        Background=_style.Filled ? Ink(WidgetInk.Background) : Brushes.Transparent;
+    }
+    internal void Moving(bool moving)
+    {
+        _moving=moving;
+        Frame();
+    }
+    private void Configure(WidgetOptions style,bool dark)
+    {
         _dark=dark;
-        _filled=filled;
-        Appearance.Apply(Resources,dark);
-        var outline=new Pen(dark ? Brushes.Black : Brushes.White,filled ? 0 : 2) {LineJoin=PenLineJoin.Round};
-        outline.Freeze();
-        Resources["Outline"]=outline;
-        if(!filled)
+        _style=style;
+        foreach(var role in Enum.GetValues<WidgetInk>())
         {
-            // Leave the entire interior clear, including the space behind warnings.
-            Resources["TopBar"]=Resources["WarmBg"]=Resources["HotBg"]=Brushes.Transparent;
-            Resources["TextSoft"]=Resources["TextMain"];
-            Resources["TrackBase"]=Brushes.Gray;
+            var brush=new SolidColorBrush(style.ColorFor(role,dark));
+            if(role==WidgetInk.Background) brush.Opacity=style.Opacity/100.0;
+            brush.Freeze();
+            _inks[role]=brush;
         }
+        TextElement.SetFontFamily(this,new FontFamily(style.Font switch
+        {
+            WidgetFont.Verdana=>"Verdana",WidgetFont.Mono=>"Consolas",_=>"Segoe UI"
+        }));
+        CornerRadius=new CornerRadius(Math.Round(style.Size*.45));
+        Padding=new Thickness(7,3,7,3);
+        _row.Orientation=style.Stacked ? Orientation.Vertical : Orientation.Horizontal;
+        _notice.Foreground=Ink(WidgetInk.Names);
+        _notice.FontSize=Math.Round(style.Size*.82);
+        Shadow(_notice,WidgetInk.Names);
+        Frame();
+        for(int i=0;i<_slots.Count;i++) _slots[i].Configure(this,style,i);
     }
-    internal void Update(Temperature[] sensors,bool useF,bool dark,bool filled=false,string empty="No readings")
+    internal void Update(Temperature[] sensors,bool useF,bool dark,WidgetOptions style,string empty="No readings",FanView[]? fans=null)
     {
-        ApplyStyle(dark,filled);
-        var readings=WidgetReadings.Select(sensors,useF);
+        if(_dark!=dark || _style!=style) Configure(style,dark);
+        var readings=WidgetReadings.Select(sensors,useF,style,fans);
+        if(readings.Length==0 && style.Pick && (sensors.Length>0 || fans?.Length>0))
+            empty=style.Sensors.Length==0 ? "Pick readings" : "Unavailable";
         _notice.Visibility=readings.Length==0 ? Visibility.Visible : Visibility.Collapsed;
-        _left.Visibility=readings.Length>0 ? Visibility.Visible : Visibility.Collapsed;
-        _right.Visibility=_divider.Visibility=readings.Length>1 ? Visibility.Visible : Visibility.Collapsed;
         if(readings.Length==0) _notice.Text=empty;
-        if(readings.Length>0) _left.Set(readings[0],useF);
-        if(readings.Length>1) _right.Set(readings[1],useF);
-        bool hot=readings.Any(r=>r.Level==Heat.Hot);
-        if(hot!=Hot)
+        while(_slots.Count<readings.Length)
         {
-            Hot=hot;
-            SetResourceReference(BorderBrushProperty,hot ? "HotText" : "TrackBase");
+            var slot=new Slot();
+            slot.Configure(this,style,_slots.Count);
+            _slots.Add(slot);
+            _row.Children.Add(slot);
         }
+        while(_slots.Count>readings.Length)
+        {
+            _row.Children.Remove(_slots[^1]);
+            _slots.RemoveAt(_slots.Count-1);
+        }
+        for(int i=0;i<readings.Length;i++) _slots[i].Set(this,readings[i]);
+        bool hot=readings.Any(r=>r.Level==Heat.Hot);
+        if(hot!=Hot) { Hot=hot; Frame(); }
         string summary=readings.Length==0 ? empty : string.Join(", ",readings.Select(r=>
             r.Level==Heat.Normal ? $"{r.Label} {r.Value}" : $"{r.Label} {r.Level} {r.Value}"));
         if(Summary==summary) return;

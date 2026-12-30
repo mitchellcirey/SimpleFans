@@ -44,7 +44,7 @@ internal static class Appearance
         Set("HotBg",    0x48272D,0xFFE9EB);
     }
 
-    public static (bool Dark,bool Fahrenheit,bool Widget,bool WidgetBackground) Load()
+    public static (bool Dark,bool Fahrenheit,bool Widget,WidgetOptions Options) Load()
     {
         bool fahrenheit=!RegionInfo.CurrentRegion.IsMetric;
         try
@@ -57,15 +57,17 @@ internal static class Appearance
                 1=>true,
                 _=>fallback
             };
-            return (Read("Dark",true),Read("Fahrenheit",fahrenheit),Read("Widget",true),Read("WidgetBackground",false));
+            var json=settings?.GetValue("WidgetOptions",null,RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+            return (Read("Dark",true),Read("Fahrenheit",fahrenheit),Read("Widget",true),
+                WidgetOptions.Load(json,Read("WidgetBackground",false)));
         }
         catch(Exception e) when(e is UnauthorizedAccessException or SecurityException or IOException)
         {
-            return (true,fahrenheit,true,false);
+            return (true,fahrenheit,true,new());
         }
     }
 
-    public static void Save(bool dark,bool fahrenheit,bool widget,bool widgetBackground)
+    public static void Save(bool dark,bool fahrenheit,bool widget,WidgetOptions options)
     {
         try
         {
@@ -73,7 +75,8 @@ internal static class Appearance
             settings.SetValue("Dark",dark ? 1 : 0,RegistryValueKind.DWord);
             settings.SetValue("Fahrenheit",fahrenheit ? 1 : 0,RegistryValueKind.DWord);
             settings.SetValue("Widget",widget ? 1 : 0,RegistryValueKind.DWord);
-            settings.SetValue("WidgetBackground",widgetBackground ? 1 : 0,RegistryValueKind.DWord);
+            settings.SetValue("WidgetBackground",options.Filled ? 1 : 0,RegistryValueKind.DWord);
+            settings.SetValue("WidgetOptions",options.Serialize(),RegistryValueKind.String);
         }
         catch(Exception e) when(e is UnauthorizedAccessException or SecurityException or IOException)
         {

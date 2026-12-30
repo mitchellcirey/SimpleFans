@@ -55,6 +55,8 @@ internal static partial class TestRunner
             w.SettingsNav.IsChecked=true;
             Picture(content,716,1,"settings");
             Test(Page(w.SettingsNav,w.SettingsPage),"Settings opens without overlapping Home");
+            WidgetPageTests(w,content);
+            w.SettingsNav.IsChecked=true;
             w.LightChoice.IsChecked=true;
             Picture(content,716,1,"settings-light");
             Test(Canvas().R>dark.R && w.DarkChoice.IsChecked==false,"Light mode changes the dashboard background");

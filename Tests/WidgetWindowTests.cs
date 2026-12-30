@@ -49,7 +49,7 @@ internal static partial class TestRunner
         double scale=dpi/96.0;
         int width=box.Right-box.Left,height=box.Bottom-box.Top;
         int right=area.Right-box.Right,top=box.Top-area.Top;
-        Test(width>0 && width<330*scale && height>0 && height<60*scale,
+        Test(width>0 && width<400*scale && height>32*scale && height<60*scale,
             "The widget fits in a compact strip");
         Test(right>=0 && right<=25*scale && top>=0 && top<=75*scale &&
             box.Left>=area.Left && box.Bottom<=area.Bottom,

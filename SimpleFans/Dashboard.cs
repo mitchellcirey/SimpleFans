@@ -13,9 +13,8 @@ public partial class MainWindow
 
     private void PrepareDashboard(bool preview,bool updates)
     {
-        if(!preview && updates) (_dark,_useFahrenheit,_showWidget,_widgetBackground)=Appearance.Load();
-        WidgetSwitch.IsChecked=_showWidget;
-        WidgetBackgroundSwitch.IsChecked=_widgetBackground;
+        if(!preview && updates) (_dark,_useFahrenheit,_showWidget,_widgetOptions)=Appearance.Load();
+        PrepareWidget();
         VersionLabel.Text="Version "+ReleaseClient.Current;
         Fahrenheit.IsChecked=_useFahrenheit;
         Celsius.IsChecked=!_useFahrenheit;
@@ -49,7 +48,7 @@ public partial class MainWindow
     }
     private void SaveAppearance()
     {
-        if(_savePreferences) Appearance.Save(_dark,_useFahrenheit,_showWidget,_widgetBackground);
+        if(_savePreferences) Appearance.Save(_dark,_useFahrenheit,_showWidget,_widgetOptions);
     }
     private void MinimizeClick(object sender,RoutedEventArgs e)=>WindowState=WindowState.Minimized;
     private void CloseClick(object sender,RoutedEventArgs e)=>Close();
@@ -57,6 +56,9 @@ public partial class MainWindow
     {
         HomePage.Visibility=sender==HomeNav ? Visibility.Visible : Visibility.Collapsed;
         OtherPanel.Visibility=sender==OtherNav ? Visibility.Visible : Visibility.Collapsed;
+        Editor.Visibility=sender==WidgetNav ? Visibility.Visible : Visibility.Collapsed;
+        if(sender==WidgetNav) RefreshWidget();
+        else EndWidgetMove();
         SettingsPage.Visibility=sender==SettingsNav ? Visibility.Visible : Visibility.Collapsed;
         if(sender==SettingsNav) RefreshStartup();
         Scroll.ScrollToTop();

@@ -1,11 +1,51 @@
 namespace SimpleFans;
 
 internal readonly record struct WidgetReading(string Label,string Value,Heat Level);
+internal readonly record struct WidgetSource(string Id,string Name,bool Primary=false);
 
 internal static class WidgetReadings
 {
-    internal static WidgetReading[] Select(Temperature[] temperatures,bool fahrenheit)
+    internal static IEnumerable<WidgetSource> Sources(Temperature[] sensors,FanView[] fans)
     {
+        foreach(var t in sensors) yield return new(t.Id,t.Name,t.Part is Part.Processor or Part.Graphics);
+        foreach(var fan in fans)
+        {
+            yield return new("fan."+fan.Id,fan.Name+" (%)");
+            yield return new("rpm."+fan.Id,fan.Name+" (RPM)");
+        }
+    }
+
+    internal static WidgetReading[] Select(Temperature[] temperatures,bool fahrenheit,WidgetOptions? options=null,
+        FanView[]? fans=null)
+    {
+        WidgetReading Read(Temperature t)
+        {
+            string name=options?.Names==WidgetNames.Short ? ShortName(t) : Label(t);
+            if(options!=null && options.Labels.TryGetValue(t.Id,out var custom)) name=custom;
+            return new(name,t.Value(options?.UseF(fahrenheit) ?? fahrenheit),t.Level);
+        }
+        if(options?.Pick==true)
+        {
+            var chosen=new List<WidgetReading>();
+            foreach(var id in options.Sensors)
+            {
+                if(temperatures.FirstOrDefault(t=>t?.Id==id) is {} sensor)
+                {
+                    chosen.Add(Read(sensor));
+                    continue;
+                }
+                if(fans==null) continue;
+                var fan=fans.FirstOrDefault(f=>id=="fan."+f.Id || id=="rpm."+f.Id);
+                if(fan==null) continue;
+                bool rpm=id.StartsWith("rpm.",StringComparison.Ordinal);
+                int? value=rpm ? fan.Rpm : fan.Actual;
+                var label=options.Labels.GetValueOrDefault(id,options.Names==WidgetNames.Short ?
+                    fan.Name.Replace("Graphics","GPU").Replace(" fans","") : fan.Name);
+                chosen.Add(new(label,value==null ? "—" : rpm ? $"{value} RPM" : $"{value}%",
+                    value==null ? Heat.Missing : Heat.Normal));
+            }
+            return chosen.ToArray();
+        }
         Temperature? processor=null,graphics=null,first=null,second=null;
         void Offer(Temperature? sensor)
         {
@@ -33,7 +73,6 @@ internal static class WidgetReadings
         Offer(processor);
         Offer(graphics);
         if(first==null) return [];
-        WidgetReading Read(Temperature t)=>new(Label(t),t.Value(fahrenheit),t.Level);
         if(second==null) return [Read(first)];
         if(first==graphics && second==processor) (first,second)=(second,first);
         return [Read(first),Read(second)];
@@ -56,7 +95,15 @@ internal static class WidgetReadings
         return string.CompareOrdinal(candidate.Id,current.Id)<0;
     }
 
-    private static string Label(Temperature t)
+    internal static string ShortName(Temperature t)=>t.Part switch
+    {
+        Part.Processor=>"CPU", Part.Graphics=>"GPU", Part.Socket=>"Base", Part.Board=>"Board",
+        Part.GraphicsMemory=>"VRAM", Part.HotSpot=>"Spot",
+        Part.Memory=>t.Name.Replace("Memory","RAM",StringComparison.OrdinalIgnoreCase),
+        _=>Label(t)
+    };
+
+    internal static string Label(Temperature t)
     {
         string name=t.Part switch
         {

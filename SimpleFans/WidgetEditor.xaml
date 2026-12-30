@@ -1,0 +1,166 @@
+<UserControl x:Class="SimpleFans.WidgetEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:SimpleFans" Foreground="{DynamicResource TextMain}"
+    FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <UserControl.Resources>
+        <Style x:Key="Option" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Width" Value="125"/>
+        </Style>
+        <ControlTemplate x:Key="LineBar" TargetType="RepeatButton">
+            <Grid Background="Transparent">
+                <Border Height="4" Background="{TemplateBinding Background}" CornerRadius="2"/>
+            </Grid>
+        </ControlTemplate>
+        <Style x:Key="Range" TargetType="Slider">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent">
+                            <Border Height="4" Background="{DynamicResource TrackBase}" CornerRadius="2" Margin="5,0"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Template="{StaticResource LineBar}" Focusable="False" Margin="5,0,-8,0"
+                                                  Background="{DynamicResource Accent}" Command="Slider.DecreaseLarge"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="18" Height="26" Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Grid Background="Transparent">
+                                                    <Ellipse Width="15" Height="15" Fill="{DynamicResource Accent}"/>
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Template="{StaticResource LineBar}" Focusable="False"
+                                                  Background="Transparent" Command="Slider.IncreaseLarge"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <DockPanel Margin="0,0,0,9">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="Reset" Content="Reset" Click="ResetClick" Style="{DynamicResource Action}"
+                        ToolTip="Reset this widget’s look, readings and position"/>
+                <Border Width="1" Background="{DynamicResource Line}" Height="17" Margin="10,0,17,0"/>
+                <TextBlock VerticalAlignment="Center" Text="Show widget" FontSize="13" Margin="0,0,9,0"/>
+                <CheckBox x:Name="ShowSwitch" Style="{DynamicResource Switch}" Click="ShowClicked"
+                          AutomationProperties.Name="Show widget"/>
+            </StackPanel>
+            <TextBlock Text="Widget" Style="{DynamicResource Heading}"/>
+        </DockPanel>
+        <Border Style="{DynamicResource Panel}" Padding="0">
+            <StackPanel>
+                <Border CornerRadius="7,7,0,0" Height="79" Padding="10,5">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0.35" EndPoint="1,0.8">
+                            <GradientStop Color="#333A48" Offset="0"/>
+                            <GradientStop Color="#596777" Offset=".52"/>
+                            <GradientStop Color="#434451" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Viewbox x:Name="PreviewHost" StretchDirection="DownOnly" HorizontalAlignment="Center"
+                             VerticalAlignment="Center" ToolTip="Live preview"/>
+                </Border>
+                <DockPanel x:Name="PlacementRow" Margin="11,9" Height="33">
+                    <StackPanel x:Name="Corners" Orientation="Horizontal" DockPanel.Dock="Right"/>
+                    <Button x:Name="MoveButton" Style="{DynamicResource Action}" Click="MoveClick" DockPanel.Dock="Left"
+                            Padding="12,3" Background="{DynamicResource Selected}" Foreground="{DynamicResource Accent}"
+                            AutomationProperties.Name="Move widget" ToolTip="Drag the widget to any screen">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="16" Height="16" Margin="0,0,7,0" Stretch="Uniform" Style="{DynamicResource StrokeIcon}"
+                                  Data="M12 1 V23 M1 12 H23 M8 5 L12 1 16 5 M8 19 L12 23 16 19 M5 8 L1 12 5 16 M19 8 L23 12 19 16"/>
+                            <TextBlock x:Name="MoveCaption" Text="Move widget" FontWeight="SemiBold" FontSize="13"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="MoveHint" VerticalAlignment="Center" Foreground="{DynamicResource TextSoft}"
+                               FontSize="13" Margin="10,0" TextWrapping="Wrap"/>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+        <local:WidgetChoices x:Name="Section" Items="Style|Readings|Colors" Changed="SectionChanged" Margin="0,10"/>
+        <Border Style="{DynamicResource Panel}" Padding="15,6">
+          <Grid>
+            <StackPanel x:Name="StylePanel">
+                <DockPanel Height="43">
+                    <TextBlock Text="Text size" Style="{StaticResource Option}"/>
+                    <TextBlock x:Name="SizeNumber" Width="42" TextAlignment="Right" VerticalAlignment="Center"
+                               FontWeight="SemiBold" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}"/>
+                    <Slider x:Name="SizeControl" Style="{StaticResource Range}" Minimum="16" Maximum="44" TickFrequency="1"
+                            ValueChanged="Edit" AutomationProperties.Name="Widget text size"/>
+                </DockPanel>
+                <DockPanel Height="45">
+                    <TextBlock Text="Font" Style="{StaticResource Option}"/>
+                    <local:WidgetChoices x:Name="PickFont" Items="Segoe UI|Verdana|Consolas" Changed="Edit"/>
+                </DockPanel>
+                <DockPanel Height="45">
+                    <TextBlock Text="Layout" Style="{StaticResource Option}"/>
+                    <local:WidgetChoices x:Name="Layout" Items="Side by side|Stacked" Changed="Edit"/>
+                </DockPanel>
+                <Border Background="{DynamicResource Line}" Height="1" Margin="0,6"/>
+                <UniformGrid Columns="2" Rows="2">
+                    <DockPanel Height="38" Margin="0,0,20,0">
+                        <CheckBox x:Name="Bold" Style="{DynamicResource Switch}" DockPanel.Dock="Right" Click="Edit" AutomationProperties.Name="Bold"/>
+                        <TextBlock VerticalAlignment="Center" Text="Bold"/>
+                    </DockPanel>
+                    <DockPanel Height="38" Margin="18,0,0,0">
+                        <CheckBox x:Name="Shadow" Style="{DynamicResource Switch}" DockPanel.Dock="Right" Click="Edit" AutomationProperties.Name="Text shadow"/>
+                        <TextBlock VerticalAlignment="Center" Text="Text shadow"/>
+                    </DockPanel>
+                    <DockPanel Height="38" Margin="0,0,20,0">
+                        <CheckBox x:Name="FrameSwitch" Style="{DynamicResource Switch}" DockPanel.Dock="Right" Click="Edit" AutomationProperties.Name="Border"/>
+                        <TextBlock VerticalAlignment="Center" Text="Border"/>
+                    </DockPanel>
+                    <DockPanel Height="38" Margin="18,0,0,0">
+                        <CheckBox x:Name="Fade" Style="{DynamicResource Switch}" DockPanel.Dock="Right" Click="Edit" AutomationProperties.Name="Dim near mouse"/>
+                        <TextBlock VerticalAlignment="Center" Text="Dim near mouse"/>
+                    </DockPanel>
+                </UniformGrid>
+            </StackPanel>
+            <StackPanel x:Name="ReadingsPanel" Visibility="Collapsed">
+                <DockPanel Height="44">
+                    <TextBlock Text="Units" Style="{StaticResource Option}"/>
+                    <local:WidgetChoices x:Name="Units" Items="As on Home|°F|°C" Changed="Edit"/>
+                </DockPanel>
+                <DockPanel Height="44">
+                    <TextBlock Text="Names" Style="{StaticResource Option}"/>
+                    <local:WidgetChoices x:Name="Names" Items="Full|Short|Hide" Changed="Edit"/>
+                </DockPanel>
+                <DockPanel Height="44">
+                    <TextBlock Text="Show" Style="{StaticResource Option}"/>
+                    <local:WidgetChoices x:Name="Selection" Items="Auto|Pick readings" Changed="SelectReadings"/>
+                </DockPanel>
+                <TextBlock x:Name="SmartHint" Text="Auto shows processor and graphics temperatures. Warnings come first."
+                           Foreground="{DynamicResource TextDim}" TextWrapping="Wrap" FontSize="13" Margin="0,8,0,11"/>
+                <StackPanel x:Name="ReadingsList" Margin="0,4" Visibility="Collapsed"/>
+            </StackPanel>
+            <StackPanel x:Name="ColorsPanel" Visibility="Collapsed">
+                <DockPanel Height="44">
+                    <TextBlock Text="Background" Style="{StaticResource Option}"/>
+                    <TextBlock x:Name="FillNumber" Width="60" TextAlignment="Right" VerticalAlignment="Center"
+                               FontWeight="SemiBold" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}"/>
+                    <Slider x:Name="FillControl" Style="{StaticResource Range}" Minimum="0" Maximum="100" TickFrequency="5"
+                            ValueChanged="Edit" SmallChange="5" AutomationProperties.Name="Background opacity"/>
+                </DockPanel>
+                <Border Background="{DynamicResource Line}" Height="1" Margin="0,4,0,10"/>
+                <UniformGrid x:Name="Swatches" Columns="3" Margin="-4,0"/>
+                <Button Style="{DynamicResource Action}" HorizontalAlignment="Left" Content="Use theme colors"
+                        Click="ClearColors" FontSize="13" Foreground="{DynamicResource Accent}" Margin="-7,7,0,4"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

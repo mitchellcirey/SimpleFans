@@ -19,7 +19,16 @@
 
 Close the window to keep SimpleFans running by the clock. Updates download automatically.
 
-The temperature widget stays in the top right. In **Settings**, you can add a background, turn it off or switch themes.
+## Widget
+
+Open **Widget** to change the text size, colors, and readings. Choose **Move widget**, drag it where you want it, then let go to lock it there.
+
+<details>
+<summary>See the widget settings</summary>
+
+<img src="docs/widget.png" alt="SimpleFans widget controls with a live preview and four corner shortcuts" width="620">
+
+</details>
 
 ## Missing a fan?
 

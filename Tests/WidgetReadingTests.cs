@@ -41,5 +41,14 @@ internal static partial class TestRunner
         rows=WidgetReadings.Select([cpu,cores,gpu,spot,hotDrive],true);
         Test(rows.Length==2 && Shows(rows,spot,true) && Shows(rows,hotDrive,true),
             "Both hot parts stay visible ahead of warm and normal parts");
+        var pick=new WidgetOptions {Pick=true,Sensors=["rpm.2","processor","fan.2","fan.100"]};
+        FanView[] fans=[new(2,"PC fans",82,1200,65,45,100,true,true,null),
+            new(100,"Graphics fans",0,0,null,30,100,true,false,null)];
+        rows=WidgetReadings.Select(normal,false,pick,fans);
+        Test(rows.Select(r=>r.Value).SequenceEqual(new[]{"1200 RPM","61°C","82%","0%"}),
+            "Picked fan speeds are measured values, including a resting graphics fan");
+        Test(WidgetReadings.Select([],false,pick,[]).Length==0 &&
+            WidgetReadings.Select([],true,pick,[fans[0] with {Actual=null,Rpm=null}]).All(r=>r.Level==Heat.Missing),
+            "Missing speed samples leave no stale values");
     }
 }
