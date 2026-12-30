@@ -22,6 +22,10 @@ public static class UiGlyphs
         "M13.6 13.9 C14.2 19 11 22.4 6.7 21 C3.9 20 6.7 16.2 10.6 14.05 "+
         "M10.1 13.6 C5 14.2 1.6 11 3 6.7 C4 3.9 7.8 6.7 9.95 10.6");
 
+    public static Geometry Widget { get; }=Outline(
+        "M4 3 H20 Q22 3 22 5 V17 Q22 19 20 19 H4 Q2 19 2 17 V5 Q2 3 4 3 Z "+
+        "M12 19 V22 M8 22 H16 M12 7 H18 V11 H12 Z");
+
     public static Geometry Settings { get; }=Outline(
         "M10.4 2 H13.6 L14.2 4.3 15.9 5 18 3.8 20.2 6 19 8.1 19.7 9.8 22 10.4 "+
         "V13.6 L19.7 14.2 19 15.9 20.2 18 18 20.2 15.9 19 14.2 19.7 13.6 22 "+

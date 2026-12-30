@@ -110,6 +110,7 @@ internal static partial class TestRunner
                 window.WidgetBackgroundSwitch.IsChecked=false;
                 window.WidgetBackgroundSwitch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Test(widget.Strip.Background==Brushes.Transparent,"The same switch clears the widget background immediately");
+                await CheckWidgetMove(window,widget);
                 window.CloseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(200);
                 Test(!window.IsVisible && row.ManualOption.IsChecked==true && !app.Dispatcher.HasShutdownStarted,

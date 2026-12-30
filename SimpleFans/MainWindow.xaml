@@ -66,6 +66,8 @@
                                      Content="Home" Tag="{x:Static local:UiGlyphs.Home}"/>
                         <RadioButton x:Name="OtherNav" Style="{StaticResource Navigation}" Checked="Navigate"
                                      Content="Other fans" Tag="{x:Static local:UiGlyphs.Fan}" Visibility="Collapsed"/>
+                        <RadioButton x:Name="WidgetNav" Style="{StaticResource Navigation}" Checked="Navigate"
+                                     Content="Widget" Tag="{x:Static local:UiGlyphs.Widget}"/>
                         <RadioButton x:Name="SettingsNav" Style="{StaticResource Navigation}" Checked="Navigate"
                                      Content="Settings" Tag="{x:Static local:UiGlyphs.Settings}"/>
                     </StackPanel>
@@ -126,6 +128,7 @@
                             </Border>
                         </StackPanel>
 
+                        <local:WidgetEditor x:Name="Editor" Visibility="Collapsed" VerticalAlignment="Top"/>
                         <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
                             <TextBlock Text="Settings" Style="{StaticResource Heading}" Margin="0,0,0,10"/>
                             <Border Style="{StaticResource Panel}" Padding="15,0">
@@ -151,6 +154,8 @@
                                     <DockPanel Margin="0,13" MinHeight="39">
                                         <CheckBox x:Name="WidgetSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
                                                   Click="WidgetClicked" AutomationProperties.Name="Temperature widget"/>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Customize"
+                                                Foreground="{DynamicResource Accent}" Margin="0,0,8,0" Click="CustomizeWidget"/>
                                         <Viewbox Width="19" Height="19" Margin="0,0,10,0">
                                             <Grid Width="24" Height="24">
                                                 <Path Style="{StaticResource StrokeIcon}" Stroke="{DynamicResource TextSoft}"
@@ -161,7 +166,7 @@
                                         </Viewbox>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                             <TextBlock Text="Temperature widget" FontWeight="SemiBold"/>
-                                            <TextBlock Text="Stays in the top right, even when minimized." TextWrapping="Wrap"
+                                            <TextBlock Text="Stays visible when minimized." TextWrapping="Wrap"
                                                        Foreground="{DynamicResource TextDim}" FontSize="13" Margin="0,3,0,0"/>
                                         </StackPanel>
                                     </DockPanel>
