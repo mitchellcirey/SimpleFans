@@ -88,6 +88,7 @@ public partial class MainWindow : Window
         _retry.Stop();
         var link=_link;
         _link=null;
+        RefreshWidget();
         if(link.Stop()!=0)
         {
             RestoreFailed();
@@ -233,6 +234,7 @@ public partial class MainWindow : Window
         _heartbeat.Stop();
         var link=_link;
         _link=null;
+        RefreshWidget();
         int closed=link?.Stop() ?? 0;
         if(code==3 || closed==3 || (_possiblyManual && (code==5 || closed!=0)))
         {
@@ -252,6 +254,7 @@ public partial class MainWindow : Window
         _heartbeat.Stop();
         var link=_link;
         _link=null;
+        RefreshWidget();
         if((link?.Stop() ?? 0)!=0 && _possiblyManual)
         {
             RestoreFailed();
@@ -267,7 +270,11 @@ public partial class MainWindow : Window
         {
             _link?.Send("reset");
             _asleep=message==0x0218;
-            if(_asleep) Health("Checking…","TextDim");
+            if(_asleep)
+            {
+                Health("Checking…","TextDim");
+                RefreshWidget();
+            }
         }
         else if(message==0x0218 && (wParam==7 || wParam==18) && _asleep)
         {
@@ -293,6 +300,7 @@ public partial class MainWindow : Window
         var link=_link;
         _link=null;
         int result=link?.Stop() ?? 0;
+        CloseWidget();
         if(result!=0 && _possiblyManual && !Program.Ending)
             MessageBox.Show(this,"Couldn’t confirm Auto. Restart your PC to be sure.","Simple Fans",
                 MessageBoxButton.OK,MessageBoxImage.Warning);

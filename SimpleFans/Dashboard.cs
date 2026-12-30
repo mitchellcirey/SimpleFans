@@ -13,7 +13,9 @@ public partial class MainWindow
 
     private void PrepareDashboard(bool preview,bool updates)
     {
-        if(!preview && updates) (_dark,_useFahrenheit)=Appearance.Load();
+        if(!preview && updates) (_dark,_useFahrenheit,_showWidget,_widgetBackground)=Appearance.Load();
+        WidgetSwitch.IsChecked=_showWidget;
+        WidgetBackgroundSwitch.IsChecked=_widgetBackground;
         VersionLabel.Text="Version "+ReleaseClient.Current;
         Fahrenheit.IsChecked=_useFahrenheit;
         Celsius.IsChecked=!_useFahrenheit;
@@ -42,11 +44,12 @@ public partial class MainWindow
         BlueLogo.Visibility=_dark ? Visibility.Collapsed : Visibility.Visible;
         ThemeSymbol.Data=_dark ? UiGlyphs.Moon : UiGlyphs.Sun;
         _tray?.SetDark(_dark);
+        RefreshWidget();
         SaveAppearance();
     }
     private void SaveAppearance()
     {
-        if(_savePreferences) Appearance.Save(_dark,_useFahrenheit);
+        if(_savePreferences) Appearance.Save(_dark,_useFahrenheit,_showWidget,_widgetBackground);
     }
     private void MinimizeClick(object sender,RoutedEventArgs e)=>WindowState=WindowState.Minimized;
     private void CloseClick(object sender,RoutedEventArgs e)=>Close();
@@ -130,5 +133,7 @@ public partial class MainWindow
         ScanText.Text=scanning ? "Finding fans…" : "No readings";
         Health(scanning ? "Checking…" : "Check fans",scanning ? "TextDim" : "WarmText");
         ShowConnections([],0);
+        _widgetReady=true;
+        RefreshWidget();
     }
 }

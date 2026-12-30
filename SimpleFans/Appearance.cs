@@ -44,7 +44,7 @@ internal static class Appearance
         Set("HotBg",    0x48272D,0xFFE9EB);
     }
 
-    public static (bool Dark,bool Fahrenheit) Load()
+    public static (bool Dark,bool Fahrenheit,bool Widget,bool WidgetBackground) Load()
     {
         bool fahrenheit=!RegionInfo.CurrentRegion.IsMetric;
         try
@@ -57,21 +57,23 @@ internal static class Appearance
                 1=>true,
                 _=>fallback
             };
-            return (Read("Dark",true),Read("Fahrenheit",fahrenheit));
+            return (Read("Dark",true),Read("Fahrenheit",fahrenheit),Read("Widget",true),Read("WidgetBackground",false));
         }
         catch(Exception e) when(e is UnauthorizedAccessException or SecurityException or IOException)
         {
-            return (true,fahrenheit);
+            return (true,fahrenheit,true,false);
         }
     }
 
-    public static void Save(bool dark,bool fahrenheit)
+    public static void Save(bool dark,bool fahrenheit,bool widget,bool widgetBackground)
     {
         try
         {
             using var settings=Registry.CurrentUser.CreateSubKey(SettingsKey);
             settings.SetValue("Dark",dark ? 1 : 0,RegistryValueKind.DWord);
             settings.SetValue("Fahrenheit",fahrenheit ? 1 : 0,RegistryValueKind.DWord);
+            settings.SetValue("Widget",widget ? 1 : 0,RegistryValueKind.DWord);
+            settings.SetValue("WidgetBackground",widgetBackground ? 1 : 0,RegistryValueKind.DWord);
         }
         catch(Exception e) when(e is UnauthorizedAccessException or SecurityException or IOException)
         {
