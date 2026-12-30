@@ -37,6 +37,7 @@ public partial class MainWindow
         }
         foreach(var t in temperatures) _temperatureRows[t.Id].Show(t,_useFahrenheit);
         TemperaturePanel.Visibility=temperatures.Length>0 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshWidget();
     }
 }
 

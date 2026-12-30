@@ -17,7 +17,9 @@
   <img src="docs/simple-fans.png" alt="SimpleFans in dark mode with both fan controls on Auto and seven live temperature readings" width="620">
 </p>
 
-Closing the window keeps SimpleFans running in the tray. Switch themes in **Settings**. Updates download automatically.
+Close the window to keep SimpleFans running by the clock. Updates download automatically.
+
+The temperature widget stays in the top right. In **Settings**, you can add a background, turn it off or switch themes.
 
 ## Missing a fan?
 

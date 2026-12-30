@@ -25,7 +25,7 @@ internal static partial class TestRunner
         {
             // Never send a test speed to the computer's real fans.
             if(args.Length==2 && int.TryParse(args[1],out var pid))
-                return Worker.Run(pid,new FakeSet());
+                return Worker.Run(pid,new FakeSet { Temperatures=WidgetSample() });
             return 1;
         }
         try
@@ -40,6 +40,7 @@ internal static partial class TestRunner
                 Logic();
                 MoreConnections();
                 Automatic();
+                WidgetReadingTests();
                 Pictures();
             }
             Console.WriteLine($"Passed {_total} checks");
@@ -62,6 +63,11 @@ internal static partial class TestRunner
                 while(sw.ElapsedMilliseconds<9000 && window.Rows.Children.Count<2) await Task.Delay(100);
                 Test(!window.IsVisible && window.Rows.Children.Count==2,
                     "Auto starts monitoring without showing the window");
+                await Task.Delay(250);
+                var widget=app.Windows.OfType<TemperatureWidget>().Single();
+                CheckWidgetWindow(widget,window);
+                Test(window.WidgetSwitch.IsChecked==true && widget.Strip.Summary.Contains("Processor") &&
+                    widget.Strip.Summary.Contains("Graphics"),"Tray startup shows both live widget readings by default");
                 window.Reveal();
                 await Task.Delay(300);
                 CheckTitleBar(window);
@@ -72,20 +78,55 @@ internal static partial class TestRunner
                 row.ManualOption.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(600);
                 window.MinimizeButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                await Task.Delay(150);
+                Test(!window.IsVisible && widget.IsVisible,"Minimize leaves the temperature widget up");
+                SwitchWidget(window,false);
+                Test(!widget.IsVisible && !app.Windows.OfType<TemperatureWidget>().Any(),"The switch closes the widget");
                 await Task.Delay(8700);
+                Test(!app.Windows.OfType<TemperatureWidget>().Any(),"New readings respect a disabled widget");
                 Test(!window.IsVisible && row.ManualOption.IsChecked==true && window.FanPanel.IsEnabled,
                     "Minimize keeps the worker alive past the safety timeout");
                 window.Reveal();
                 await Task.Delay(200);
                 Test(window.IsVisible && window.WindowState==WindowState.Normal,"Reopen restores the window");
+                SwitchWidget(window,true);
+                widget=app.Windows.OfType<TemperatureWidget>().Single();
+                window.Fahrenheit.IsChecked=true;
+                window.Fahrenheit.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Test(widget.Strip.Summary.Contains("140°F"),"Re-enabling the widget displays current values immediately");
+                window.Celsius.IsChecked=true;
+                window.Celsius.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Test(widget.Strip.Summary.Contains("60°C"),"Changing units also changes the widget");
+                window.LightChoice.IsChecked=true;
+                Test(window.WidgetBackgroundSwitch.IsChecked==false &&
+                    widget.Strip.Background==Brushes.Transparent,"The widget has no background by default");
+                window.WidgetBackgroundSwitch.IsChecked=true;
+                window.WidgetBackgroundSwitch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Test(widget.Strip.Background is SolidColorBrush light && light.Color==Colors.White,
+                    "Show background fills the widget with the current theme");
+                window.DarkChoice.IsChecked=true;
+                Test(widget.Strip.Background is SolidColorBrush dark && dark.Color.R<128,
+                    "Changing the dashboard theme also updates the open widget");
+                window.WidgetBackgroundSwitch.IsChecked=false;
+                window.WidgetBackgroundSwitch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Test(widget.Strip.Background==Brushes.Transparent,"The same switch clears the widget background immediately");
                 window.CloseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(200);
                 Test(!window.IsVisible && row.ManualOption.IsChecked==true && !app.Dispatcher.HasShutdownStarted,
                     "X hides, preserving the current speed");
+                Test(widget.IsVisible && !widget.IsActive,"X leaves the widget up without taking focus");
                 window.Reveal();
                 row.AutoOption.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 await Task.Delay(450);
                 Test(row.AutoOption.IsChecked==true && row.Speed.IsEnabled,"Still responds to Auto after restoring twice");
+                SendMessage(new System.Windows.Interop.WindowInteropHelper(window).Handle,0x218,4,0);
+                Test(widget.Strip.Summary=="Checking…","Sleep clears the last live numbers");
+                SendMessage(new System.Windows.Interop.WindowInteropHelper(window).Handle,0x218,18,0);
+                sw.Restart();
+                await Task.Delay(250);
+                while(sw.ElapsedMilliseconds<9000 && !widget.Strip.Summary.Contains("60°C")) await Task.Delay(100);
+                Test(widget.Strip.Summary.Contains("60°C") && app.Windows.OfType<TemperatureWidget>().Single()==widget,
+                    "Wake restores the readings in the same widget");
                 window.CloseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 code=0;
             }
@@ -163,6 +204,7 @@ internal static partial class TestRunner
     }
     private sealed class FakeSet : IHardwareSet
     {
+        public Temperature[] Temperatures {get;init;}=[];
         public Fake Pc=new(2),Gpu=new(100);
         public Fake[] Others=[..new[]{1,3,4,5}.Select(i=>new Fake(i){Confirmed=false,Now=new(0,50,60)})];
         public IReadOnlyList<IOutput> Outputs=>[Pc,Gpu,..Others];
@@ -356,7 +398,7 @@ internal static partial class TestRunner
         loop.Dispose();
         Test(!loop.NeedsRestore && !p.Owned && !g.Owned,"Exit restores both with bounded retries");
     }
-    private static void Picture(FrameworkElement content,double width,double scale,string name)
+    private static RenderTargetBitmap Picture(FrameworkElement content,double width,double scale,string name)
     {
         content.Measure(new Size(width, double.PositiveInfinity));
         content.Arrange(new Rect(0,0,width,content.DesiredSize.Height));
@@ -368,10 +410,12 @@ internal static partial class TestRunner
         var pictures=Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory,"screenshots"));
         using var file=File.Create(Path.Combine(pictures.FullName,name+".png"));
         png.Save(file);
+        return bmp;
     }
     private static void Pictures()
     {
         var app=new Application();
+        WidgetPictures();
         var w=new MainWindow(true);
         var content=w.Body;
         w.Content=null;

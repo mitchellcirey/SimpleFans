@@ -149,6 +149,30 @@
                                     </DockPanel>
                                     <Border Background="{DynamicResource Line}" Height="1"/>
                                     <DockPanel Margin="0,13" MinHeight="39">
+                                        <CheckBox x:Name="WidgetSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                                  Click="WidgetClicked" AutomationProperties.Name="Temperature widget"/>
+                                        <Viewbox Width="19" Height="19" Margin="0,0,10,0">
+                                            <Grid Width="24" Height="24">
+                                                <Path Style="{StaticResource StrokeIcon}" Stroke="{DynamicResource TextSoft}"
+                                                      Data="M4 4 H20 Q22 4 22 6 V15 Q22 17 20 17 H4 Q2 17 2 15 V6 Q2 4 4 4 Z M12 17 V21 M8 21 H16"/>
+                                                <Rectangle Width="7" Height="4" RadiusX="1" RadiusY="1" Margin="0,7,5,0"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{DynamicResource TextSoft}"/>
+                                            </Grid>
+                                        </Viewbox>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="Temperature widget" FontWeight="SemiBold"/>
+                                            <TextBlock Text="Stays in the top right, even when minimized." TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextDim}" FontSize="13" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Margin="29,0,0,13" IsEnabled="{Binding IsChecked, ElementName=WidgetSwitch}">
+                                        <CheckBox x:Name="WidgetBackgroundSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                                  Click="WidgetClicked" AutomationProperties.Name="Show widget background"/>
+                                        <TextBlock Text="Show background" VerticalAlignment="Center" FontSize="13"
+                                                   Foreground="{DynamicResource TextSoft}"/>
+                                    </DockPanel>
+                                    <Border Background="{DynamicResource Line}" Height="1"/>
+                                    <DockPanel Margin="0,13" MinHeight="39">
                                         <CheckBox x:Name="LaunchSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
                                                   Click="StartupClicked" AutomationProperties.Name="Start with Windows"/>
                                         <Viewbox Width="19" Height="19" Margin="0,0,10,0">
