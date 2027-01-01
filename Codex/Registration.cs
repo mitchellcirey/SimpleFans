@@ -11,8 +11,8 @@ namespace SimpleFans;
 internal static class Registration
 {
     // Run by the Windows desktop at the user's normal privilege level. Never
-    // run a user-installed CLI or edit a Codex profile from the elevated app.
-    internal static async Task<int> Connect(Guid id)
+    // run a user-installed CLI or edit a client profile from the elevated app.
+    internal static async Task<int> Connect(Guid id,AiApp app)
     {
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
         using var result=new NamedPipeClientStream(".",CodexSetup.Pipe(id),PipeDirection.Out,
@@ -20,7 +20,7 @@ internal static class Registration
         try
         {
             await result.ConnectAsync(2500,timeout.Token);
-            var status=await Register(timeout.Token);
+            var status=await Register(app,timeout.Token);
             await result.WriteAsync(new byte[]{(byte)status});
             return status is Added or AlreadyAdded ? 0 : 1;
         }
@@ -31,22 +31,23 @@ internal static class Registration
         }
     }
 
-    private static async Task<CodexSetupResult> Register(CancellationToken token)
+    private static async Task<CodexSetupResult> Register(AiApp app,CancellationToken token)
     {
         using var identity=WindowsIdentity.GetCurrent();
         if(new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator)) return Elevated;
         try
         {
-            if(CodexCli.Find() is not string exe) return CodexMissing;
             var reader=Environment.ProcessPath ?? throw new InvalidOperationException("No reader path.");
             if(!Path.GetFileName(reader).Equals(CodexSetup.FileName,StringComparison.OrdinalIgnoreCase)) return Failed;
+            if(app!=AiApp.Codex) return AiRegistration.Add(app,reader,AiProfiles.Current(),token);
+            if(CodexCli.Find() is not string exe) return CodexMissing;
             return await Add(reader,args=>CodexCli.Run(exe,args,token));
         }
         catch(OperationCanceledException) { return TimedOut; }
-        catch(Exception ex) when(ex is JsonException or KeyNotFoundException or InvalidOperationException)
-        { Trace.TraceError("Unexpected Codex settings. "+ex.Message); return InvalidConfig; }
+        catch(Exception ex) when(ex is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException or InvalidDataException)
+        { Trace.TraceError($"Invalid {app} settings ({ex.GetType().Name})."); return InvalidConfig; }
         catch(Exception ex) when(ex is Win32Exception or IOException or UnauthorizedAccessException)
-        { Trace.TraceError("Could not open Codex. "+ex.Message); return Failed; }
+        { Trace.TraceError($"Could not configure {app} ({ex.GetType().Name})."); return Failed; }
     }
 
     private static async Task<CodexSetupResult> Add(string reader,

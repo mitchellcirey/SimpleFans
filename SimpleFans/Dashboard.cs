@@ -15,6 +15,7 @@ public partial class MainWindow
     {
         if(!preview && updates) (_dark,_useFahrenheit,_showWidget,_widgetOptions)=Appearance.Load();
         PrepareWidget();
+        PrepareAiApps();
         VersionLabel.Text="Version "+ReleaseClient.Current;
         Fahrenheit.IsChecked=_useFahrenheit;
         Celsius.IsChecked=!_useFahrenheit;
@@ -61,6 +62,7 @@ public partial class MainWindow
         else EndWidgetMove();
         HardwarePage.Visibility=sender==HardwareNav ? Visibility.Visible : Visibility.Collapsed;
         if(sender==HardwareNav) ShowHardware();
+        AiPage.Visibility=sender==AiNav ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility=sender==SettingsNav ? Visibility.Visible : Visibility.Collapsed;
         if(sender==SettingsNav) RefreshStartup();
         NotesPage.Visibility=sender==NotesNav ? Visibility.Visible : Visibility.Collapsed;

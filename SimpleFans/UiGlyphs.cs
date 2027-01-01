@@ -34,6 +34,10 @@ public static class UiGlyphs
         "M6 2.5 H14 L20 8.5 V19.5 Q20 21.5 18 21.5 H6 Q4 21.5 4 19.5 V4.5 Q4 2.5 6 2.5 Z "+
         "M14 2.5 V8.5 H20 M8 12 H16 M8 16 H14");
 
+    public static Geometry AiApps { get; }=Outline(
+        "M5 3 H15 Q18 3 18 6 V12 Q18 15 15 15 H9 L4 19 V15 Q2 15 2 12 V6 Q2 3 5 3 Z "+
+        "M9 7.5 H14 M6 10.5 H11 M21 8 V16 Q21 18 19 18 V21 L15 18 H11");
+
     public static Geometry Settings { get; }=Outline(
         "M10.4 2 H13.6 L14.2 4.3 15.9 5 18 3.8 20.2 6 19 8.1 19.7 9.8 22 10.4 "+
         "V13.6 L19.7 14.2 19 15.9 20.2 18 18 20.2 15.9 19 14.2 19.7 13.6 22 "+

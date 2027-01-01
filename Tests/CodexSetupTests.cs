@@ -39,7 +39,9 @@ internal static partial class TestRunner
             string config=Path.Combine(home,"config.toml");
             bool desktopInstalled=CodexCli.Desktop()!=null;
             if(desktopInstalled) Console.WriteLine("Testing desktop discovery with Codex removed from PATH.");
-            async Task<CodexSetupResult> Connect()
+            var gemini=Directory.CreateDirectory(Path.Combine(root.FullName,"Gemini home",".gemini")).FullName;
+            var claude=Directory.CreateDirectory(Path.Combine(root.FullName,"Claude home")).FullName;
+            async Task<CodexSetupResult> Connect(AiApp app=AiApp.Codex)
             {
                 Process? child=null;
                 try
@@ -50,7 +52,10 @@ internal static partial class TestRunner
                             UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=root.FullName,
                             ArgumentList={"--connect",id.ToString("N")}
                         };
+                        if(app!=AiApp.Codex) start.ArgumentList.Add(app.ToString());
                         start.Environment["CODEX_HOME"]=home;
+                        start.Environment["CLAUDE_CONFIG_DIR"]=claude;
+                        start.Environment["GEMINI_CLI_HOME"]=Path.GetDirectoryName(gemini);
                         if(desktopInstalled) start.Environment["PATH"]=Environment.SystemDirectory;
                         child=Process.Start(start) ?? throw new IOException("Could not start the test reader.");
                     });
@@ -85,6 +90,17 @@ internal static partial class TestRunner
             Test(await Connect()==InvalidConfig && File.ReadAllText(config)==invalid,"A broken config is never overwritten");
             File.WriteAllText(config,previous.Replace("SimpleFans.Codex.exe","missing/SimpleFans.Codex.exe"));
             Test(await Connect()==Added && !File.ReadAllText(config).Contains("missing/"),"A moved reader can be reconnected");
+            string codexBefore=File.ReadAllText(config);
+            foreach(var app in new[]{AiApp.ClaudeCode,AiApp.GeminiCli})
+            {
+                string target=app==AiApp.ClaudeCode ? Path.Combine(claude,".claude.json") : Path.Combine(gemini,"settings.json");
+                Test(await Connect(app)==Added && File.Exists(target),
+                    $"{app} setup reaches its temporary Windows user profile");
+                var contents=File.ReadAllText(target);
+                Test(contents.Contains(app.ToString()) && await Connect(app)==AlreadyAdded &&
+                    File.ReadAllText(target)==contents && File.ReadAllText(config)==codexBefore,
+                    $"{app} setup restarts without changing any other client");
+            }
         }
         finally { root.Delete(true); }
     }

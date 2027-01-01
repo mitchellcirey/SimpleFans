@@ -33,7 +33,7 @@ internal static partial class TestRunner
             }
         }
         bool Page(RadioButton selected,FrameworkElement visible) =>
-            selected.IsChecked==true && new FrameworkElement[]{w.HomePage,w.SettingsPage,w.HardwarePage,w.OtherPanel,w.Editor,w.NotesPage}
+            selected.IsChecked==true && new FrameworkElement[]{w.HomePage,w.SettingsPage,w.AiPage,w.HardwarePage,w.OtherPanel,w.Editor,w.NotesPage}
                 .All(p=>p.Visibility==(p==visible ? Visibility.Visible : Visibility.Collapsed));
         Color Canvas()=>w.Body.Background is SolidColorBrush brush ? brush.Color :
             throw new InvalidOperationException("Dashboard background missing.");
@@ -115,16 +115,47 @@ internal static partial class TestRunner
             w.SettingsNav.IsChecked=true;
             Picture(content,716,1,"settings");
             Test(Page(w.SettingsNav,w.SettingsPage),"Settings opens without overlapping Home");
-            Test(w.CodexSwitch.Visibility==Visibility.Collapsed && Equals(w.ConnectCodex.Content,"Connect to Codex") &&
-                w.ConnectCodex.IsEnabled && w.ConnectCodex.ActualHeight>=26,"Codex is opt-in with a single setup button");
-            w.ShowSharingState(true);
-            w.CodexStatus.Text="Sharing live temperatures.";
+            Test(w.ManageApps.IsEnabled && w.ManageApps.ActualHeight>=26 &&
+                w.SharingSummary.Text=="Temperatures only" && Equals(w.AiNav.Content,"SF MCP"),
+                "Settings links directly to SF MCP");
+            w.ManageApps.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Picture(content,716,1,"sf-mcp");
+            var switches=Children<CheckBox>(w.AppRows).ToArray();
+            Test(Page(w.AiNav,w.AiPage) && switches.Length==6 && switches.All(s=>s.IsChecked==false) &&
+                switches.Select(s=>(AiApp)s.Tag).SequenceEqual(Enum.GetValues<AiApp>()) && w.Scroll.ScrollableHeight==0,
+                "All six connections fit and start off on a new installation");
+            long now=Environment.TickCount64;
+            w.Present(frame,now);
+            Test(w.CopyTemps.IsEnabled && w.CopyText(now) is string copy && copy.Contains("Processor") &&
+                copy.Contains("°F") && copy.Contains("°C") && !copy.Contains("RPM") && !copy.Contains("NVIDIA") &&
+                w.CopyText(now+3501)==null && w.CopyText(now-1)==null,
+                "Copy works with sharing off, includes only temperatures and refuses stale or future data");
+            w.Present(frame with {Temperatures=[]});
+            Test(!w.CopyTemps.IsEnabled && w.CopyText(Environment.TickCount64)==null,"Missing data disables copying");
+            w.Present(frame);
+            w.ShowSharingState([AiApp.Codex,AiApp.ClaudeDesktop,AiApp.Antigravity]);
+            Picture(content,716,1,"ai-active");
+            Test(switches.Count(s=>s.IsChecked==true)==3 && w.SharingSummary.Text=="Sharing with 3 apps",
+                "Independent app sharing status is visible in Settings");
+            w.ShowSharingState([AiApp.Codex],connecting:true);
+            Test(switches[0].IsEnabled && switches.Skip(1).All(s=>!s.IsEnabled),
+                "During setup an active connection can still be switched off");
+            w.ShowSharingState([],connecting:true);
+            Test(switches.All(s=>!s.IsEnabled),"Turning it off cannot start a second setup at the same time");
+            w.ShowSharingState([AiApp.Codex]);
+            Test(switches.All(s=>s.IsEnabled),"Connections are available again after setup");
+            w.Notice(AiApp.GrokBuild,MainWindow.SetupMessage(CodexSetupResult.ProfileMissing),true);
+            Picture(content,440,1,"ai-small");
+            Test(switches[0].IsChecked==true && switches.Skip(1).All(s=>s.IsChecked==false) &&
+                switches.All(s=>s.ActualWidth>=40) && w.SharingSummary.Text=="Sharing with Codex",
+                "A missing app leaves Codex available and keeps every switch accessible");
+            w.LightChoice.IsChecked=true;
+            Picture(content,640,1,"ai-light");
+            w.Notice(AiApp.GrokBuild);
+            w.DarkChoice.IsChecked=true;
+            w.SettingsNav.IsChecked=true;
             Picture(content,640,1,"settings-connected");
-            Test(w.CodexSwitch.Visibility==Visibility.Visible && w.CodexSwitch.IsChecked==true &&
-                Equals(w.ConnectCodex.Content,"Check setup") && w.CodexStatus.ActualWidth>160,
-                "Active sharing has a separate stop switch and a readable status");
-            w.ShowSharingState(false);
-            w.CodexStatus.Text="Temperatures only.";
+            w.ShowSharingState([]);
             WidgetPageTests(w,content);
             w.SettingsNav.IsChecked=true;
             w.LightChoice.IsChecked=true;

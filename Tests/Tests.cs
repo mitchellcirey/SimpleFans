@@ -34,6 +34,7 @@ internal static partial class TestRunner
                 return DesktopLaunchCheck(id);
             if(args.Contains("traytest")) return TrayCheck();
             if(args.Contains("inventory")) WindowsInventoryCheck();
+            else if(args.Contains("ai")) AiConnectionTests().GetAwaiter().GetResult();
             else if(args.Contains("codex-setup")) CodexSetupTests().GetAwaiter().GetResult();
             else if(args.Contains("codex")) CodexTests().GetAwaiter().GetResult();
             else if(args.Contains("updates")) UpdateTests().GetAwaiter().GetResult();

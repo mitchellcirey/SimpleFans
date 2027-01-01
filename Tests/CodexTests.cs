@@ -39,26 +39,27 @@ internal static partial class TestRunner
                 throw new InvalidDataException("Unexpected response while waiting for data. "+result.GetRawText());
             return true;
         }
-        Test(await Missing(),"Startup reports no fresh sample");
+        Test(await Missing() && !server.HasDelivered,"Startup reports no fresh sample");
         Temperature[] sample=[new("cpu","Processor",Part.Processor,60),new("gpu","Graphics",Part.Graphics,76),
             new("ssd","Drive",Part.Drive,66),new("missing","Missing",Part.Cores,null),new("nan","NaN",Part.Board,float.NaN)];
-        server.Publish(sample,Environment.TickCount64);
+        server.Publish(TemperatureShare.Snapshot(sample,Environment.TickCount64));
         var response=(await Send(request)).GetProperty("result");
-        Test(!response.GetProperty("isError").GetBoolean(),"The user-only pipe returns a live report");
+        Test(!response.GetProperty("isError").GetBoolean() && server.HasDelivered,
+            "Only a successful delivery clears the reopen instruction");
         var readings=response.GetProperty("structuredContent").GetProperty("readings");
         Test(readings.GetArrayLength()==3 && readings[0].GetProperty("celsius").GetDouble()==60 &&
             readings[0].GetProperty("fahrenheit").GetDouble()==140 && readings[1].GetProperty("status").GetString()=="Warm" &&
             readings[2].GetProperty("status").GetString()=="Hot","Reports both units and dashboard warnings, skipping invalid temperatures");
         Test(readings[0].EnumerateObject().Select(p=>p.Name).Order().SequenceEqual(new[]{"celsius","fahrenheit","name","status"}),
             "No controller IDs, names from the widget or fan commands leave the dashboard");
-        server.Publish(sample,Environment.TickCount64-3600);
+        server.Publish(TemperatureShare.Snapshot(sample,Environment.TickCount64-3600));
         Test(await Missing(),"Rejects stale reports");
-        server.Publish(sample,Environment.TickCount64+50000);
+        server.Publish(TemperatureShare.Snapshot(sample,Environment.TickCount64+50000));
         Test(await Missing(),"Rejects a future sample");
-        server.Publish(sample,Environment.TickCount64);
+        server.Publish(TemperatureShare.Snapshot(sample,Environment.TickCount64));
         server.Clear();
         Test(await Missing(),"Clearing on sleep or disconnect stops data immediately");
-        server.Publish(sample,Environment.TickCount64);
+        server.Publish(TemperatureShare.Snapshot(sample,Environment.TickCount64));
         for(int i=0;i<5;i++) await Read();
         Test(calls>=10,"Repeated connections work");
         using(var client=new NamedPipeClientStream(".",name,PipeDirection.Out))

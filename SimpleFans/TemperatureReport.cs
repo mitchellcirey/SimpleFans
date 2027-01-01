@@ -19,5 +19,11 @@ internal sealed record TemperatureReport(long Tick,DateTimeOffset SampledAtUtc,T
             return "SimpleFans.Temperatures.v1."+self.SessionId;
         }
     }
+    // Preserve the original pipe for Codex users who registered it manually.
+    internal static string PipeFor(AiApp app)=>app==AiApp.Codex ? PipeName : PipeName+"."+app;
+
+    internal string Format()=>string.Join("\n",Readings.Select(v=>
+        FormattableString.Invariant($"{v.Name}  {v.Fahrenheit:0.#}°F / {v.Celsius:0.#}°C  {v.Status}")));
+
     public bool Current(long now)=>Tick>=0 && Tick<=now && now-Tick<=3500;
 }

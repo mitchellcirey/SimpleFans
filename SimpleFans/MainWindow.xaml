@@ -83,6 +83,8 @@
                                          Content="Widget" Tag="{x:Static local:UiGlyphs.Widget}"/>
                             <RadioButton x:Name="HardwareNav" Style="{StaticResource Navigation}" Checked="Navigate"
                                          Content="Hardware" Tag="{x:Static local:UiGlyphs.Hardware}"/>
+                            <RadioButton x:Name="AiNav" Style="{StaticResource Navigation}" Checked="Navigate"
+                                         Content="SF MCP" Tag="{x:Static local:UiGlyphs.AiApps}"/>
                             <RadioButton x:Name="SettingsNav" Style="{StaticResource Navigation}" Checked="Navigate"
                                          Content="Settings" Tag="{x:Static local:UiGlyphs.Settings}"/>
                             <RadioButton x:Name="NotesNav" Style="{StaticResource Navigation}" Checked="Navigate"
@@ -224,6 +226,21 @@
                             </ItemsControl>
                         </StackPanel>
 
+                        <StackPanel x:Name="AiPage" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,10">
+                                <Button x:Name="CopyTemps" DockPanel.Dock="Right" Style="{StaticResource Action}"
+                                        Foreground="{DynamicResource Accent}" Content="Copy temps" IsEnabled="False"
+                                        ToolTip="Copy current temperatures for a chat." Click="CopyTempsClicked"
+                                        AutomationProperties.LiveSetting="Polite"/>
+                                <TextBlock Text="SF MCP" Style="{StaticResource Heading}"/>
+                            </DockPanel>
+                            <Border Style="{StaticResource Panel}" Padding="15,0">
+                                <StackPanel x:Name="AppRows"/>
+                            </Border>
+                            <TextBlock x:Name="ShareNotice" Text="Live temperatures only" Margin="0,12,0,0"
+                                       TextWrapping="Wrap" Foreground="{DynamicResource TextSoft}" FontSize="13"
+                                       AutomationProperties.LiveSetting="Polite"/>
+                        </StackPanel>
                         <StackPanel x:Name="SettingsPage" Visibility="Collapsed">
                             <TextBlock Text="Settings" Style="{StaticResource Heading}" Margin="0,0,0,10"/>
                             <Border Style="{StaticResource Panel}" Padding="15,0">
@@ -273,21 +290,18 @@
                                     </DockPanel>
                                     <Border Background="{DynamicResource Line}" Height="1"/>
                                     <DockPanel Margin="0,13" MinHeight="39">
-                                        <CheckBox x:Name="CodexSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
-                                                  Click="SharingClicked" Visibility="Collapsed" Margin="8,0,0,0"
-                                                  AutomationProperties.Name="Share temperatures with Codex"/>
-                                        <Button x:Name="ConnectCodex" DockPanel.Dock="Right" Style="{StaticResource Action}"
-                                                Content="Connect to Codex" VerticalAlignment="Center"
-                                                Foreground="{DynamicResource Accent}" Click="ConnectCodexClicked"/>
+                                        <Button x:Name="ManageApps" DockPanel.Dock="Right" Style="{StaticResource Action}"
+                                                Content="Manage" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"
+                                                Click="ManageAppsClicked" AutomationProperties.Name="Manage SF MCP"/>
                                         <Viewbox Width="19" Height="19" Margin="0,0,10,0">
                                             <Grid Width="24" Height="24">
                                                 <Path Style="{StaticResource StrokeIcon}" Stroke="{DynamicResource TextSoft}"
-                                                      Data="M9 5 H5 Q2 5 2 8 V17 Q2 20 5 20 H19 Q22 20 22 17 V8 Q22 5 19 5 Z M6 10 L9 13 6 16 M12 16 H17"/>
+                                                      Data="{x:Static local:UiGlyphs.AiApps}"/>
                                             </Grid>
                                         </Viewbox>
                                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="Codex" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="CodexStatus" Text="Temperatures only." TextWrapping="Wrap"
+                                            <TextBlock Text="SF MCP" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="SharingSummary" Text="Temperatures only" TextWrapping="Wrap"
                                                        AutomationProperties.LiveSetting="Polite"
                                                        Foreground="{DynamicResource TextDim}" FontSize="13" Margin="0,3,0,0"/>
                                         </StackPanel>

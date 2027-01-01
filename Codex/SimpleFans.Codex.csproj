@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <Product>Simple Fans</Product>
-    <Description>Read live Simple Fans temperatures in Codex</Description>
+    <Description>SF MCP temperature reader</Description>
     <ApplicationIcon>../SimpleFans/fan.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

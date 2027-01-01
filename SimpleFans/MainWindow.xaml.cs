@@ -89,7 +89,7 @@ public partial class MainWindow : Window
         _retry.Stop();
         var link=_link;
         _link=null;
-        _share?.Clear();
+        ClearSharedReadings();
         RefreshWidget();
         if(link.Stop()!=0)
         {
@@ -137,8 +137,7 @@ public partial class MainWindow : Window
             if(missing && !_possiblyManual && !snapshot.Controlling)
                 _missingSince??=_lastReport;
             else _missingSince=null;
-            Present(snapshot);
-            if(!_asleep) _share?.Publish(snapshot.Temperatures ?? [],receivedAt);
+            Present(snapshot,receivedAt);
         }
         link.Lost+=code=>Dispatcher.BeginInvoke(()=>
         {
@@ -173,7 +172,7 @@ public partial class MainWindow : Window
         if(sinceReport>3500 && !_stale && _received)
         {
             _stale=true;
-            _share?.Clear();
+            ClearSharedReadings();
             _link.Send("reset");
             _tray?.Waiting(true);
             FanPanel.IsEnabled=OtherPanel.IsEnabled=false;
@@ -195,8 +194,9 @@ public partial class MainWindow : Window
         }
         return serial;
     }
-    internal void Present(Snapshot snapshot)
+    internal void Present(Snapshot snapshot,long? receivedAt=null)
     {
+        if(!_asleep) ShareReadings(snapshot.Temperatures ?? [],receivedAt ?? Environment.TickCount64);
         _cooling=(snapshot.Temperatures?.Any(t=>t.Level==Heat.Hot)??false) ||
             snapshot.Fans.Any(f=>f.Extra && f.Target==null);
         _received=true;
@@ -246,7 +246,7 @@ public partial class MainWindow : Window
         _heartbeat.Stop();
         var link=_link;
         _link=null;
-        _share?.Clear();
+        ClearSharedReadings();
         RefreshWidget();
         int closed=link?.Stop() ?? 0;
         if(code==3 || closed==3 || (_possiblyManual && (code==5 || closed!=0)))
@@ -267,7 +267,7 @@ public partial class MainWindow : Window
         _heartbeat.Stop();
         var link=_link;
         _link=null;
-        _share?.Clear();
+        ClearSharedReadings();
         RefreshWidget();
         if((link?.Stop() ?? 0)!=0 && _possiblyManual)
         {
@@ -283,7 +283,7 @@ public partial class MainWindow : Window
         if(message==0x0011 || (message==0x0218 && wParam==4))
         {
             _link?.Send("reset");
-            _share?.Clear();
+            ClearSharedReadings();
             _asleep=message==0x0218;
             if(_asleep)
             {

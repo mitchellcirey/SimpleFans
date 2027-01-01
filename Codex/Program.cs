@@ -8,6 +8,9 @@ namespace SimpleFans;
 internal static class CodexServer
 {
     private const string Tool="read_temperatures";
+    private const string Modern="2026-07-28";
+    private static readonly object Info=new {name="simplefans",version=typeof(CodexServer).Assembly.GetName().Version!.ToString(3)};
+    private static readonly object Capabilities=new {tools=new {listChanged=false}};
     private static readonly string[] Protocols=["2025-11-25","2025-06-18","2025-03-26","2024-11-05"];
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     private static object Error(object? id,int code,string message)=>new {jsonrpc="2.0",id,error=new {code,message}};
@@ -28,14 +31,28 @@ internal static class CodexServer
             return Error(id,-32602,"Expected an object.");
         string? Field(string name)=>args.ValueKind==JsonValueKind.Object && args.TryGetProperty(name,out var field) &&
             field.ValueKind==JsonValueKind.String ? field.GetString() : null;
+        // Clients can either negotiate on initialize or probe with server/discover.
+        if(args.ValueKind==JsonValueKind.Object && args.TryGetProperty("_meta",out var meta) &&
+            meta.ValueKind==JsonValueKind.Object && meta.TryGetProperty("io.modelcontextprotocol/protocolVersion",out var requested))
+        {
+            if(requested.ValueKind!=JsonValueKind.String) return Error(id,-32602,"Expected a protocol version.");
+            if(requested.GetString()!=Modern && !Protocols.Contains(requested.GetString()))
+                return new {jsonrpc="2.0",id,error=new {code=-32022,message="Unsupported protocol version",
+                    data=new {supported=new[]{Modern}.Concat(Protocols),requested}}};
+        }
         switch(method.GetString())
         {
+            case "server/discover":
+                return Result(id,new {
+                    supportedVersions=new[]{Modern}.Concat(Protocols),
+                    capabilities=Capabilities,
+                    _meta=new Dictionary<string,object>{{"io.modelcontextprotocol/serverInfo",Info}}
+                });
             case "initialize":
                 var version=Field("protocolVersion");
                 return Result(id,new {
                     protocolVersion=version!=null && Protocols.Contains(version) ? version : Protocols[0],
-                    capabilities=new {tools=new {listChanged=false}},
-                    serverInfo=new {name="simplefans",version=typeof(CodexServer).Assembly.GetName().Version!.ToString(3)}
+                    capabilities=Capabilities,serverInfo=Info
                 });
             case "ping": return Result(id,new {});
             case "tools/list":
@@ -53,7 +70,7 @@ internal static class CodexServer
                 try
                 {
                     var report=await read();
-                    return Result(id,new {content=Text(Reader.Format(report)),isError=false,
+                    return Result(id,new {content=Text(report.Format()),isError=false,
                         structuredContent=new {report.SampledAtUtc,report.Readings}});
                 }
                 catch(Exception e) when(ReadError(e))
@@ -75,13 +92,22 @@ internal static class CodexServer
     }
     public static async Task<int> Main(string[] args)
     {
-        if(args is ["--connect",var setup] && Guid.TryParseExact(setup,"N",out var id))
-            return await Registration.Connect(id);
+        var app=AiApp.Codex;
+        if(args is ["--connect",var setup,..] && Guid.TryParseExact(setup,"N",out var id))
+        {
+            if(args.Length!=2 && (args.Length!=3 || !CodexSetup.TryApp(args[2],out app))) return 2;
+            return await Registration.Connect(id,app);
+        }
+        if(args is ["--app",var name])
+        {
+            if(!CodexSetup.TryApp(name,out app)) return 2;
+            args=[];
+        }
         Console.InputEncoding=Console.OutputEncoding=new UTF8Encoding(false);
-        var pipe=TemperatureReport.PipeName;
+        var pipe=TemperatureReport.PipeFor(app);
         if(args is ["--read"])
         {
-            try { Console.WriteLine(Reader.Format(await Reader.Read(pipe))); return 0; }
+            try { Console.WriteLine((await Reader.Read(pipe)).Format()); return 0; }
             catch(Exception e) when(ReadError(e))
             { Console.Error.WriteLine(Reader.Describe(e)); return 1; }
         }

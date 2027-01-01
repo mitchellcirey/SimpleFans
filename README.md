@@ -5,6 +5,8 @@
   </picture>
   <br>
   Control your fans and see live temperatures on 64-bit Windows (x64).
+  <br>
+  By <a href="https://github.com/mitchellcirey">@mitchellcirey</a>
 </p>
 
 ## Get started
@@ -30,11 +32,22 @@ Open **Widget** to change the text size, colors, and readings. Choose **Move wid
 
 </details>
 
-## Codex
+## SF MCP
 
-Click **Settings → Connect to Codex** in SimpleFans. Reopen Codex and ask **“What are my PC temperatures?”**
+Open **SF MCP**, turn on your app, then reopen it. Ask **“What are my PC temperatures?”**
 
-Codex can read live temperatures while SimpleFans is running. It can’t change fan speeds. Turn off the **Codex** switch to stop sharing.
+Choose Codex, Claude Desktop, Claude Code, Google Antigravity, Gemini CLI or Grok Build / Cursor. Grok Build and Cursor share a switch.
+
+Apps can read temperatures while SimpleFans is running. They can’t change fan speeds. Turn a switch off to stop sharing.
+
+Using a web chat? Click **Copy temps** and paste the readings into your message.
+
+<details>
+<summary>See SF MCP</summary>
+
+<img src="docs/sf-mcp.png" alt="SF MCP with switches for each connection and a Copy temps button" width="620">
+
+</details>
 
 ## Missing a fan?
 
@@ -54,6 +67,6 @@ Speed control depends on the motherboard or graphics driver. Supported Radeon an
 <details>
 <summary>Build from source</summary>
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and run [`build.cmd`](build.cmd). The app and installer go in the `out` folder. Both include the Codex reader.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and run [`build.cmd`](build.cmd). The app and installer go in the `out` folder. Both include the SF MCP reader.
 
 </details>

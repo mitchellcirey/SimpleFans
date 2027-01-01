@@ -28,7 +28,7 @@
     <Error Text="Add the user-facing patch notes in docs/releases/$(Version).md."/>
   </Target>
   <Target Name="CheckReader" BeforeTargets="PrepareForBuild" Condition="!Exists('$(MSBuildProjectDirectory)/../out/Codex/SimpleFans.Codex.exe')">
-    <Error Text="Run build.cmd from the repository root to build the Codex reader before Simple Fans."/>
+    <Error Text="Run build.cmd from the repository root to build the SF MCP reader before Simple Fans."/>
   </Target>
   <Target Name="OmitUnixHelpers" BeforeTargets="_ComputeFilesToBundle">
     <ItemGroup>

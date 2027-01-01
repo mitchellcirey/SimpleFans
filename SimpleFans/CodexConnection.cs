@@ -15,9 +15,11 @@ internal static class CodexConnection
     private static string InstallReader()
     {
         using var embedded=typeof(CodexConnection).Assembly.GetManifestResourceStream("SimpleFans.Codex")
-            ?? throw new InvalidDataException("The bundled Codex reader is missing.");
+            ?? throw new InvalidDataException("The bundled temperature reader is missing.");
         InstallFiles.Protected(Directory.CreateDirectory(WindowsStartup.Folder));
-        var folder=Directory.CreateDirectory(Path.Combine(WindowsStartup.Folder,"Codex"));
+        // An older Codex client may still be using the original Codex subfolder.
+        // Keep that working registration intact while adding the multi-app reader.
+        var folder=Directory.CreateDirectory(Path.Combine(WindowsStartup.Folder,"SF MCP"));
         InstallFiles.Protected(folder);
         string file=Path.Combine(folder.FullName,CodexSetup.FileName);
         byte[] expected=SHA256.HashData(embedded);
@@ -55,8 +57,8 @@ internal static class CodexConnection
     }
 
     // Ask the interactive desktop to open the reader as the signed-in user.
-    // Never fall back to launching Codex with the fan app's administrator rights.
-    internal static void OpenAsUser(string file,Guid id)
+    // Never launch a user app with the fan app’s administrator rights.
+    internal static void OpenAsUser(string file,Guid id,AiApp app=AiApp.Codex)
     {
         const int desktopClass=8,needDispatch=1,hidden=0;
         var type=Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"),true)!;
@@ -70,7 +72,8 @@ internal static class CodexConnection
             if(desktop==null) throw new InvalidOperationException("Windows desktop is unavailable.");
             view=desktop.Document;
             shell=view.Application;
-            shell.ShellExecute(file,"--connect "+id.ToString("N"),Path.GetDirectoryName(file),"open",hidden);
+            string arguments="--connect "+id.ToString("N")+(app==AiApp.Codex ? "" : " "+app);
+            shell.ShellExecute(file,arguments,Path.GetDirectoryName(file),"open",hidden);
         }
         finally
         {
@@ -110,9 +113,9 @@ internal static class CodexConnection
         catch(OperationCanceledException) { return CodexSetupResult.TimedOut; }
     }
 
-    internal static Task<CodexSetupResult> Connect()=>Task.Run(async ()=>
+    internal static Task<CodexSetupResult> Connect(AiApp app)=>Task.Run(async ()=>
     {
         string file=InstallReader();
-        return await Request(id=>OpenAsUser(file,id));
+        return await Request(id=>OpenAsUser(file,id,app));
     });
 }

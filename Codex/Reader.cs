@@ -35,13 +35,11 @@ internal static class Reader
     internal static string Describe(Exception error)=>error switch
     {
         TimeoutException or OperationCanceledException=>
-            "Open Simple Fans 1.5 or later and turn on Settings > Codex. No live reading was received.",
-        UnauthorizedAccessException=>"Run Codex and Simple Fans under the same Windows account.",
+            "Open SimpleFans → SF MCP, turn on this app and wait for live temperatures.",
+        UnauthorizedAccessException=>"Run both apps under the same Windows account.",
         InvalidDataException=>error.Message,
         JsonException=>"Simple Fans sent an unreadable temperature report.",
         _=>"Could not read Simple Fans temperatures. "+error.Message
     };
 
-    internal static string Format(TemperatureReport report)=>string.Join("\n",
-        report.Readings.Select(v=>FormattableString.Invariant($"{v.Name}  {v.Fahrenheit:0.#}°F / {v.Celsius:0.#}°C  {v.Status}")));
 }
