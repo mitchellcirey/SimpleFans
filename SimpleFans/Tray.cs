@@ -70,14 +70,14 @@ internal sealed partial class FanTray : IDisposable
     {
         var temperatures=s.Temperatures ?? [];
         var high=temperatures.OrderByDescending(t=>t.Level).ThenByDescending(t=>t.Celsius).FirstOrDefault();
-        var processor=temperatures.FirstOrDefault(t=>t.Part==Part.Processor);
-        var gpu=temperatures.FirstOrDefault(t=>t.Part==Part.Graphics);
-        bool failed=s.Message!=null || s.Fans.Any(f=>!f.Ready) || s.Fans.Length==0;
+        var processor=temperatures.Where(t=>t.Part==Part.Processor).MaxBy(t=>t.Celsius);
+        var gpu=temperatures.Where(t=>t.Part==Part.Graphics).MaxBy(t=>t.Celsius);
+        bool failed=s.NeedsAttention;
         if(!failed) { _warned=false; _missingStart=null; }
         bool hot=high?.Level==Heat.Hot;
         var tone=hot ? _hot : (high?.Level==Heat.Warm || failed) ? _warm : _blue;
         string state=hot ? $"Hot · {high!.Name} {high.Value(fahrenheit)}" :
-            s.Message ?? (failed ? "Check fans" : s.Fans.All(f=>f.Target==null) && !(s.Plugs?.Any(x=>x.Full)??false) ?
+            s.Message ?? (failed ? "Check fans" : s.MonitoringOnly ? "View only" : s.Fans.All(f=>f.Target==null) && !(s.Plugs?.Any(x=>x.Full)??false) ?
                 (s.Controlling ? "Auto · Extra cooling" : "Auto") : "Manual");
         string tip="Simple Fans · "+state;
         if(processor!=null || gpu!=null)

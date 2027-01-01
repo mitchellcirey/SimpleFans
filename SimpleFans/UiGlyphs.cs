@@ -26,6 +26,10 @@ public static class UiGlyphs
         "M4 3 H20 Q22 3 22 5 V17 Q22 19 20 19 H4 Q2 19 2 17 V5 Q2 3 4 3 Z "+
         "M12 19 V22 M8 22 H16 M12 7 H18 V11 H12 Z");
 
+    public static Geometry Hardware { get; }=Outline(
+        "M7 5 H17 Q19 5 19 7 V17 Q19 19 17 19 H7 Q5 19 5 17 V7 Q5 5 7 5 Z M9 9 H15 V15 H9 Z "+
+        "M9 2 V5 M15 2 V5 M9 19 V22 M15 19 V22 M2 9 H5 M2 15 H5 M19 9 H22 M19 15 H22");
+
     public static Geometry Notes { get; }=Outline(
         "M6 2.5 H14 L20 8.5 V19.5 Q20 21.5 18 21.5 H6 Q4 21.5 4 19.5 V4.5 Q4 2.5 6 2.5 Z "+
         "M14 2.5 V8.5 H20 M8 12 H16 M8 16 H14");

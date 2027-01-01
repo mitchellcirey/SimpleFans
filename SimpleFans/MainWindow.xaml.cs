@@ -112,6 +112,7 @@ public partial class MainWindow : Window
         _retry.Stop();
         _missingSince=null;
         _rows.Clear(); Rows.Children.Clear();
+        ShowConnections([],0);
         ShowTemperatures([]);
         Alert.Visibility=Visibility.Collapsed;
         WaitForData(true);
@@ -131,8 +132,7 @@ public partial class MainWindow : Window
             _stale=false;
             FanPanel.IsEnabled=OtherPanel.IsEnabled=true;
             if(snapshot.Serial>=_lastCommand) _possiblyManual=snapshot.Controlling;
-            bool missing=!snapshot.Fans.Any(f=>f.Id!=100) || !snapshot.Fans.Any(f=>f.Id==100) ||
-                snapshot.Fans.Any(f=>!f.Ready && f.Note is "Waiting for a reading…" or "View only");
+            bool missing=!snapshot.HasReadings;
             if(!missing) _rediscoveries=0;
             if(missing && !_possiblyManual && !snapshot.Controlling)
                 _missingSince??=_lastReport;
@@ -156,9 +156,10 @@ public partial class MainWindow : Window
     {
         if(_asleep || _closing || _link==null) return;
         long sinceReport=Environment.TickCount64-_lastReport;
-        // One or both device drivers may still be loading at sign-in.
-        if(_missingSince.HasValue && !_possiblyManual && !_stale &&
-            Environment.TickCount64-_missingSince>(_rediscoveries<3 ? 15000 : 180000))
+        // Some drivers are still loading at sign-in. A fanless or read-only
+        // system with live readings is already a successful scan.
+        if(_missingSince.HasValue && _rediscoveries<3 && CanScan &&
+            Environment.TickCount64-_missingSince>15000)
         {
             _rediscoveries++;
             RetryClick(this,new RoutedEventArgs());
@@ -177,6 +178,7 @@ public partial class MainWindow : Window
             _tray?.Waiting(true);
             FanPanel.IsEnabled=OtherPanel.IsEnabled=false;
             Health("Readings lost","WarmText");
+            ShowHardware();
             ShowTemperatures(_lastTemperatures.Select(t=>t with {Celsius=null}).ToArray());
             ShowMessage("Waiting for fresh readings…",false);
         }
@@ -223,7 +225,8 @@ public partial class MainWindow : Window
         ShowTemperatures(snapshot.Temperatures ?? []);
         RefreshHealth();
         _tray?.Update(snapshot,_useFahrenheit,IsVisible);
-        ShowMessage(snapshot.Message,!snapshot.Fans.Any(f=>f.Id!=100) || !snapshot.Fans.Any(f=>f.Id==100));
+        ShowHardware();
+        ShowMessage(snapshot.Message,!snapshot.HasReadings && CanScan);
     }
     private void ShowMessage(string? message,bool retry)
     {

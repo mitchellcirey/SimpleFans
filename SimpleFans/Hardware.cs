@@ -14,13 +14,16 @@ internal sealed class SessionDefaults : ISettings
     public void Remove(string name) { }
 }
 
-internal readonly record struct Reading(int? Rpm,int? Percent,float? Degrees,float? HotSpot=null);
+internal readonly record struct Reading(int? Rpm,int? Percent,float? Degrees,float? HotSpot=null,float? VideoMemory=null);
 internal interface IOutput
 {
     int Id { get; }
     string Name { get; }
     bool Graphics { get; }
     bool Confirmed => true;
+    bool NeedsHotSpot => Graphics;
+    bool NeedsVideoMemory => false;
+    bool AllowFullSpeedCheck => false;
     int Min { get; }
     int Max { get; }
     bool Supported { get; }
@@ -34,105 +37,86 @@ internal interface IHardwareSet : IDisposable
     IReadOnlyList<IOutput> Outputs { get; }
     Temperature[] Temperatures => [];
     bool OtherApp { get; }
-    bool BoardFound { get; }
+    DeviceInfo[] Devices => [];
+    bool NeedsHelper=>false;
     void Refresh();
 }
 
 internal sealed class HardwareSet : IHardwareSet
 {
-    private sealed class Output(int id, string name, bool graphics, IControl? control,
-        Radeon? radeon, HardwareSet owner) : IOutput
-    {
-        private bool _owned;
-        public int Id => id;
-        public string Name => name;
-        public bool Graphics => graphics;
-        public bool Confirmed {get;set;}
-        public int Min => graphics ? (radeon?.Minimum ?? 30) : Math.Max(45,(int)Math.Ceiling(control?.MinSoftwareValue ?? 45));
-        public int Max => graphics ? (radeon?.Maximum ?? 100) : Math.Min(100,(int)(control?.MaxSoftwareValue ?? 100));
-        public bool Supported => Min<Max && (graphics ? radeon!=null :
-            control!=null && owner._isa!=null && (control.ControlMode!=ControlMode.Undefined ||
-                control.SoftwareValue>=Min && control.SoftwareValue<=Max));
-        public bool Owned => graphics ? radeon?.Owned==true : _owned;
-        public Reading Now { get; set; }
-        public void Set(int percent)
-        {
-            if(!Supported || percent<Min || percent>Max) throw new ArgumentOutOfRangeException(nameof(percent));
-            if(graphics) { radeon!.Apply(percent); return; }
-            owner.WithBus(() =>
-            {
-                if(control!.SoftwareValue<Min && control.ControlMode==ControlMode.Undefined)
-                    throw new InvalidOperationException("Invalid start speed.");
-                _owned=true;
-                control.SetSoftware(percent);
-                if(control.ControlMode!=ControlMode.Software || Math.Abs(control.SoftwareValue-percent)>.5)
-                    throw new InvalidOperationException("The fan didn't accept that speed.");
-            });
-        }
-        public void Auto()
-        {
-            if(!Owned) return;
-            if(graphics) { radeon!.Restore(); return; }
-            owner.WithBus(() =>
-            {
-                control!.SetDefault();
-                if(control.ControlMode!=ControlMode.Default) throw new InvalidOperationException("Auto unavailable.");
-                _owned=false;
-            });
-        }
-    }
-
     private readonly Computer _computer=new(new SessionDefaults());
-    private readonly List<Output> _outputs=[];
-    private readonly IHardware? _board, _cpu, _gpu;
-    private readonly Mutex? _isa, _pci;
+    private readonly FanDiscovery _scan;
+    private readonly Mutex? _isa,_pci;
     private readonly Radeon? _radeon;
-    private readonly TemperatureList _temperatures=new();
+    private readonly NvidiaSession? _nvidia;
     private readonly Task<ExtraThermometers>? _discovery;
-    public Temperature[] Temperatures {get;private set;}=[];
+    private readonly Task<DeviceInfo[]> _windows=Task.Run(HardwareInventory.FromWindows);
+    private readonly CoolingHubs _hubs=new();
+    private readonly DeviceInfo[] _primary;
+    private DeviceInfo[]? _previousWindows,_previousDrives,_previousHubs;
     private long _lastAppCheck=-10000;
     public bool OtherApp {get;private set;}
-    public bool BoardFound => _board!=null;
-    public IReadOnlyList<IOutput> Outputs => _outputs;
+    public DeviceInfo[] Devices {get;private set;}=[];
+    public bool NeedsHelper {get;}
+    public Temperature[] Temperatures=>_scan.Temperatures;
+    public IReadOnlyList<IOutput> Outputs=>_scan.Outputs;
+
     public HardwareSet()
     {
         try
         {
-            _computer.Open();
-            try { _computer.IsMotherboardEnabled=true; } catch { }
-            try { _computer.IsCpuEnabled=true; } catch { }
-            try { _computer.IsGpuEnabled=true; } catch { }
-            var hardware=_computer.Hardware;
-            // Only the NCT6779D fan layout has been tested.
-            _board=hardware.Where(h=>h.HardwareType==HardwareType.Motherboard)
-                .SelectMany(h=>h.SubHardware).FirstOrDefault(h=>h.HardwareType==HardwareType.SuperIO &&
-                    h.Identifier.ToString().StartsWith("/lpc/nct6779d/",StringComparison.OrdinalIgnoreCase));
-            _cpu=hardware.FirstOrDefault(h=>h.HardwareType==HardwareType.Cpu);
-            _gpu=hardware.FirstOrDefault(h=>h.HardwareType==HardwareType.GpuAmd);
-            _isa=OpenBus(@"Global\Access_ISABUS.HTP.Method");
-            _pci=OpenBus(@"Global\Access_PCI");
-            if(_gpu!=null)
+            bool open=TryEnable("hardware monitoring",_computer.Open);
+            if(open)
             {
+                TryEnable("motherboard",()=>_computer.IsMotherboardEnabled=true);
+                TryEnable("processors",()=>_computer.IsCpuEnabled=true);
+                TryEnable("graphics",()=>_computer.IsGpuEnabled=true);
+                _isa=OpenBus(@"Global\Access_ISABUS.HTP.Method");
+                _pci=OpenBus(@"Global\Access_PCI");
+            }
+            IHardware[] nodes=open ? HardwareInventory.Walk(_computer.Hardware).ToArray() : [];
+            _primary=HardwareInventory.FromSensors(nodes);
+            NeedsHelper=!nodes.Any(h=>h.HardwareType==HardwareType.SuperIO) && HardwareInventory.MissingPawnIO();
+            var amd=new Dictionary<IHardware,IFanDrive>(ReferenceEqualityComparer.Instance);
+            var cards=nodes.Where(h=>h.HardwareType==HardwareType.GpuAmd).ToArray();
+            foreach(var gpu in cards)
+            {
+                if(cards.Count(c=>string.Equals(c.Name.Trim(),gpu.Name.Trim(),StringComparison.OrdinalIgnoreCase))!=1) continue;
                 try
                 {
-                    _radeon=new Radeon(_gpu.Name);
+                    _radeon=new Radeon(gpu.Name);
                     FanCurve existing=_radeon.Capture();
                     _radeon.Validate(existing);
                     _radeon.Validate(_radeon.Build(existing,_radeon.Minimum));
                     _radeon.Validate(_radeon.Build(existing,_radeon.Maximum));
+                    amd.Add(gpu,_radeon);
+                    break; // ADLX is process-wide. Other cards remain visible.
                 }
-                catch { _radeon?.Dispose(); _radeon=null; }
+                catch(Exception ex)
+                {
+                    Trace.TraceWarning("AMD fan tuning unavailable. "+ex.Message);
+                    _radeon?.Dispose();
+                    _radeon=null;
+                }
             }
-            // The main board and graphics card are ready first. Slower optional
-            // probes can add readings without holding up the control window.
-            _discovery=Task.Run(()=>new ExtraThermometers(_computer));
+            _nvidia=new NvidiaSession(nodes);
+            _scan=new FanDiscovery(nodes,_isa==null ? null : WithBus,amd,_nvidia.Cards);
+            if(open) _discovery=Task.Run(()=>new ExtraThermometers(_computer));
         }
-        catch { Dispose(); throw; }
+        catch { CloseDevices(); throw; }
+    }
+
+    private static bool TryEnable(string name,Action open)
+    {
+        try { open(); return true; }
+        catch(Exception ex) { Trace.TraceWarning($"Unable to detect {name}. {ex.Message}"); return false; }
     }
 
     private static Mutex? OpenBus(string name)
     {
-        try { return Mutex.OpenExisting(name); } catch { return null; }
+        try { return Mutex.OpenExisting(name); }
+        catch(Exception ex) when(ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
+        { Trace.TraceWarning("Sensor lock unavailable. "+ex.Message); return null; }
     }
     private static void Locked(Mutex? bus, Action action)
     {
@@ -154,114 +138,64 @@ internal sealed class HardwareSet : IHardwareSet
             foreach(var process in matches) process.Dispose();
             return matches.Length>0;
         }
-        catch { return true; }
+        catch(Exception ex) { Trace.TraceWarning("Cannot verify other fan software. "+ex.Message); return true; }
     }
     public static bool ConflictingApp() => Running("FanControl") || Running("MSIAfterburner") ||
         Running("ATuning") || Running("ArgusMonitor");
-    private static int? Read(ISensor? sensor,int upper)
+    private void Update(IHardware hardware)
     {
-        float? x=sensor?.Value;
-        return x.HasValue && float.IsFinite(x.Value) && x>=0 && x<=upper+.1f
-            ? (int)Math.Round(x.Value) : null;
+        var bus=hardware.HardwareType switch {
+            HardwareType.SuperIO=>_isa, HardwareType.Cpu=>_pci, _=>null
+        };
+        if(bus==null) FanDiscovery.Update(hardware);
+        else Locked(bus,()=>FanDiscovery.Update(hardware));
     }
-    private static float? Temperature(IHardware h, params string[] names)
-    {
-        foreach(string name in names)
-        {
-            var temp=h.Sensors.FirstOrDefault(s=>s.SensorType==SensorType.Temperature &&
-                s.Name.Equals(name,StringComparison.OrdinalIgnoreCase))?.Value;
-            if(temp is >= 5 and <= 125) return temp;
-        }
-        return null;
-    }
-    private Output Channel(int id,string name,IControl? c=null)
-    {
-        var found=_outputs.FirstOrDefault(f=>f.Id==id);
-        if(found!=null) return found;
-        var result=new Output(id,name,id==100,c,id==100 ? _radeon : null,this) { Confirmed=id==100 };
-        _outputs.Add(result);
-        _outputs.Sort((a,b)=>a.Id.CompareTo(b.Id));
-        return result;
-    }
+
     public void Refresh()
     {
-        _temperatures.Clear();
-        var others=_discovery?.IsCompletedSuccessfully==true ? _discovery.Result : null;
-        others?.BeginRead();
-        foreach(var p in _outputs) p.Now=default;
         long now=Environment.TickCount64;
         if(now-_lastAppCheck>=1800)
         {
             OtherApp=ConflictingApp();
             _lastAppCheck=now;
         }
-        float? cpuDegrees=null;
-        if (_cpu!=null)
+        var extras=_discovery?.IsCompletedSuccessfully==true ? _discovery.Result : null;
+        extras?.BeginRead();
+        var hub=_hubs.Latest();
+        DeviceInfo[] windows=_windows.IsCompletedSuccessfully ? _windows.Result : [];
+        DeviceInfo[] drives=extras?.Devices ?? [];
+        if(_previousWindows!=windows || _previousDrives!=drives || _previousHubs!=hub.Devices)
         {
-            try
-            {
-                Locked(_pci,_cpu.Update);
-                cpuDegrees=Temperature(_cpu,"Core (Tctl/Tdie)","CPU Package","CPU Core");
-                _temperatures.Processor(_cpu,cpuDegrees);
-                foreach(var group in _cpu.Sensors.Where(s=>s.SensorType==SensorType.Temperature &&
-                    s.Name.StartsWith("CCD",StringComparison.OrdinalIgnoreCase)))
-                    if(group.Value is >=5 and <=125 && group.Value>cpuDegrees) cpuDegrees=group.Value;
-            }
-            catch { }
+            Devices=HardwareInventory.Merge([.._primary,..drives,..hub.Devices],windows);
+            (_previousWindows,_previousDrives,_previousHubs)=(windows,drives,hub.Devices);
         }
-        if (_board!=null)
-        {
-            try
-            {
-                WithBus(_board.Update);
-                _temperatures.Board(_board);
-                var sensors=_board.Sensors;
-                foreach(var t in sensors.Where(s=>s.SensorType==SensorType.Fan && s.Index is >=0 and <=4))
-                {
-                    int? rpm=Read(t,16000);
-                    int id=t.Index+1;
-                    var speed=sensors.FirstOrDefault(s=>s.SensorType==SensorType.Control && s.Index==t.Index);
-                    bool pump=t.Name.Contains("pump",StringComparison.OrdinalIgnoreCase) ||
-                        speed?.Name.Contains("pump",StringComparison.OrdinalIgnoreCase)==true;
-                    if(!(rpm is >=100) && (pump || speed?.Control==null) && !_outputs.Any(f=>f.Id==id)) continue;
-                    var output=Channel(id,id==2 ? "PC fans" : "Fan "+id, pump ? null : speed?.Control);
-                    if(rpm>=100) output.Confirmed=true;
-                    output.Now=new(rpm,Read(speed,100),cpuDegrees);
-                }
-            }
-            catch { }
-        }
-        if (_gpu!=null)
-        {
-            try
-            {
-                _gpu.Update();
-                var sensors=_gpu.Sensors;
-                var tach=sensors.FirstOrDefault(s=>s.SensorType==SensorType.Fan);
-                var speed=sensors.FirstOrDefault(s=>s.SensorType==SensorType.Control && s.Name.Contains("Fan",StringComparison.OrdinalIgnoreCase));
-                float? temp=Temperature(_gpu,"GPU Core"),spot=Temperature(_gpu,"GPU Hot Spot");
-                _temperatures.Graphics(_gpu,temp,spot);
-                if (tach!=null || speed!=null || _radeon!=null)
-                    Channel(100,"Graphics fans").Now=new(Read(tach,16000),Read(speed,100),temp,spot);
-            }
-            catch { }
-        }
-        Temperatures=_temperatures.Finish(others?.Latest() ?? []);
+        _scan.Refresh(Update,[..extras?.Latest() ?? [],..hub.Temperatures],hub.Fans);
     }
+
     public void Dispose()
     {
-        foreach(var port in _outputs)
+        foreach(var port in _scan.Outputs)
         {
             for(int i=0;i<3 && port.Owned;i++)
-                try { port.Auto(); } catch { Thread.Sleep(120); }
+                try { port.Auto(); }
+                catch(Exception ex) { Trace.TraceError($"Could not restore {port.Name}. {ex.Message}"); Thread.Sleep(120); }
         }
-        try { _radeon?.Dispose(); } catch { }
+        CloseDevices();
+    }
+
+    private void CloseDevices()
+    {
+        try { _radeon?.Dispose(); }
+        catch(Exception ex) { Trace.TraceError("AMD shutdown failed. "+ex.Message); }
+        _nvidia?.Dispose();
+        _hubs.Dispose();
         try
         {
+            if(_discovery?.IsFaulted==true) Trace.TraceWarning("Extra sensors unavailable. "+_discovery.Exception);
             if(_discovery==null || _discovery.IsFaulted ||
                 (_discovery.Wait(1500) && _discovery.Result.WaitForCompletion())) _computer.Close();
         }
-        catch { }
+        catch(Exception ex) { Trace.TraceError("Sensor shutdown failed. "+ex.Message); }
         _isa?.Dispose(); _pci?.Dispose();
     }
 }

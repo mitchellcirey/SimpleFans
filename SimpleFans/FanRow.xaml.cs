@@ -103,8 +103,11 @@ public partial class FanRow : UserControl
         try
         {
             TitleText.Text=f.Name;
-            ComputerIcon.Visibility=f.Id==100 ? Visibility.Collapsed : Visibility.Visible;
-            CardIcon.Visibility=f.Id==100 ? Visibility.Visible : Visibility.Collapsed;
+            TitleText.ToolTip=f.Name;
+            Speed.Visibility=ModeBlock.Visibility=f.ViewOnly ? Visibility.Collapsed : Visibility.Visible;
+            ViewOnlyLabel.Visibility=f.ViewOnly ? Visibility.Visible : Visibility.Collapsed;
+            ComputerIcon.Visibility=f.Graphics ? Visibility.Collapsed : Visibility.Visible;
+            CardIcon.Visibility=f.Graphics ? Visibility.Visible : Visibility.Collapsed;
             AutomationProperties.SetName(AutoOption,f.Name+" auto");
             AutomationProperties.SetName(ManualOption,f.Name+" manual");
             AutomationProperties.SetName(Speed,f.Name+" speed");
@@ -115,16 +118,17 @@ public partial class FanRow : UserControl
             Speed.Lowest=f.Min; Speed.Highest=f.Max;
             int? value=f.Target ?? f.Actual;
             Speed.Value=value ?? 0;
-            Percent.Text=value is int n ? $"{n}%" : "—";
+            Percent.Text=f.ViewOnly && f.Rpm is int rpm ? $"{rpm:N0} RPM" :
+                value is int n ? $"{n}%" : "—";
             Speed.ToolTip=$"Drag to set {f.Min}–{f.Max}%.";
             Percent.ToolTip=f.Rpm switch {
                 null => "Waiting for a reading.",
-                0 when !f.Target.HasValue && f.Id==100 => "Resting until it warms up.",
+                0 when !f.Target.HasValue && f.Graphics => "Resting until it warms up.",
                 0 => "Not spinning.",
                 _ => $"{f.Rpm:N0} turns a minute"
             };
             Note.Text=f.Note ?? "";
-            Note.Visibility=f.Note==null ? Visibility.Collapsed : Visibility.Visible;
+            Note.Visibility=f.Note is null or "View only" ? Visibility.Collapsed : Visibility.Visible;
         }
         finally { _painting=false; }
     }

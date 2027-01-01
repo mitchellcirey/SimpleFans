@@ -4,7 +4,7 @@
     <img src="SimpleFans/SimpleFans.png" alt="SimpleFans" width="240">
   </picture>
   <br>
-  Control your fans and see live temperatures on Windows.
+  Control your fans and see live temperatures on 64-bit Windows (x64).
 </p>
 
 ## Get started
@@ -38,12 +38,16 @@ Codex can read live temperatures while SimpleFans is running. It can’t change 
 
 ## Missing a fan?
 
-Several fans can share one slider. Check **Other fans** for connections that don’t report a speed.
+SimpleFans scans when it starts. Open **Hardware** to see what it found. After connecting a fan or installing a driver, switch to **Auto** and click **Scan again**.
+
+Several fans can share one slider. **View only** means SimpleFans can read the speed but can’t change it. Some laptops keep fan control locked.
 
 <details>
 <summary>Supported hardware</summary>
 
-SimpleFans detects fans on supported AMD Radeon cards and motherboards with an NCT6779D chip. Tested on an ASRock B450M Steel Legend with a Radeon RX 6600.
+SimpleFans checks Intel and AMD processors, Intel, AMD and NVIDIA graphics, and supported motherboard and USB fan controllers. It also shows drive and memory temperatures when available.
+
+Speed control depends on the motherboard or graphics driver. Supported Radeon and NVIDIA cards can have sliders. USB hubs and identified pumps are view only.
 
 </details>
 

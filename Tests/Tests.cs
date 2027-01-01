@@ -33,7 +33,8 @@ internal static partial class TestRunner
             if(args is ["--connect",var nonce] && Guid.TryParseExact(nonce,"N",out var id))
                 return DesktopLaunchCheck(id);
             if(args.Contains("traytest")) return TrayCheck();
-            if(args.Contains("codex-setup")) CodexSetupTests().GetAwaiter().GetResult();
+            if(args.Contains("inventory")) WindowsInventoryCheck();
+            else if(args.Contains("codex-setup")) CodexSetupTests().GetAwaiter().GetResult();
             else if(args.Contains("codex")) CodexTests().GetAwaiter().GetResult();
             else if(args.Contains("updates")) UpdateTests().GetAwaiter().GetResult();
             else if(args.Contains("live-release")) LiveRelease().GetAwaiter().GetResult();
@@ -42,6 +43,7 @@ internal static partial class TestRunner
             else
             {
                 Logic();
+                DiscoveryTests();
                 MoreConnections();
                 Automatic();
                 WidgetReadingTests();
@@ -185,6 +187,7 @@ internal static partial class TestRunner
     {
         public int Id=>id;
         public bool Graphics=>id==100;
+        public bool AllowFullSpeedCheck=>!Graphics;
         public string Name=>Graphics ? "Graphics fans" : id==2 ? "PC fans" : $"Fan {id}";
         public bool Confirmed {get;set;}=true;
         public int Min=>Graphics?30:45;
@@ -214,7 +217,6 @@ internal static partial class TestRunner
         public Fake[] Others=[..new[]{1,3,4,5}.Select(i=>new Fake(i){Confirmed=false,Now=new(0,50,60)})];
         public IReadOnlyList<IOutput> Outputs=>[Pc,Gpu,..Others];
         public bool OtherApp {get;set;}
-        public bool BoardFound {get;set;}=true;
         public bool RefreshFails;
         public void Refresh(){if(RefreshFails) throw new IOException();}
         public void Dispose() {}
