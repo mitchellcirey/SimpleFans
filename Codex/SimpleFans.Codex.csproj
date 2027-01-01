@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Product>Simple Fans</Product>
+    <Description>Read live Simple Fans temperatures in Codex</Description>
+    <ApplicationIcon>../SimpleFans/fan.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Remove="LibreHardwareMonitorLib"/>
+    <Compile Include="../SimpleFans/TemperatureReport.cs" Link="TemperatureReport.cs"/>
+  </ItemGroup>
+</Project>

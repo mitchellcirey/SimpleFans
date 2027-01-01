@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         PrepareDashboard(preview,updates);
         if(preview) return;
+        PrepareSharing();
         _tray=new FanTray(Reveal,Quit,updates ? InstallUpdate : null);
         _tray.SetDark(_dark);
         _tray.UpdateStateChanged+=RefreshUpdateButton;
@@ -88,6 +89,7 @@ public partial class MainWindow : Window
         _retry.Stop();
         var link=_link;
         _link=null;
+        _share?.Clear();
         RefreshWidget();
         if(link.Stop()!=0)
         {
@@ -117,7 +119,12 @@ public partial class MainWindow : Window
         _stale=false;
         _lastReport=Environment.TickCount64;
         var link=_link=new WorkerLink();
-        link.Changed+=snapshot=>Dispatcher.BeginInvoke(()=>
+        link.Changed+=snapshot=>
+        {
+            long receivedAt=Environment.TickCount64;
+            Dispatcher.BeginInvoke(()=>PresentReading(snapshot,receivedAt));
+        };
+        void PresentReading(Snapshot snapshot,long receivedAt)
         {
             if(_closing || _link!=link) return;
             _lastReport=Environment.TickCount64;
@@ -131,7 +138,8 @@ public partial class MainWindow : Window
                 _missingSince??=_lastReport;
             else _missingSince=null;
             Present(snapshot);
-        });
+            if(!_asleep) _share?.Publish(snapshot.Temperatures ?? [],receivedAt);
+        }
         link.Lost+=code=>Dispatcher.BeginInvoke(()=>
         {
             if(_link!=link || _closing) return;
@@ -164,6 +172,7 @@ public partial class MainWindow : Window
         if(sinceReport>3500 && !_stale && _received)
         {
             _stale=true;
+            _share?.Clear();
             _link.Send("reset");
             _tray?.Waiting(true);
             FanPanel.IsEnabled=OtherPanel.IsEnabled=false;
@@ -234,6 +243,7 @@ public partial class MainWindow : Window
         _heartbeat.Stop();
         var link=_link;
         _link=null;
+        _share?.Clear();
         RefreshWidget();
         int closed=link?.Stop() ?? 0;
         if(code==3 || closed==3 || (_possiblyManual && (code==5 || closed!=0)))
@@ -254,6 +264,7 @@ public partial class MainWindow : Window
         _heartbeat.Stop();
         var link=_link;
         _link=null;
+        _share?.Clear();
         RefreshWidget();
         if((link?.Stop() ?? 0)!=0 && _possiblyManual)
         {
@@ -269,6 +280,7 @@ public partial class MainWindow : Window
         if(message==0x0011 || (message==0x0218 && wParam==4))
         {
             _link?.Send("reset");
+            _share?.Clear();
             _asleep=message==0x0218;
             if(_asleep)
             {
@@ -294,6 +306,7 @@ public partial class MainWindow : Window
             return;
         }
         _closing=true;
+        StopSharing();
         _heartbeat.Stop();
         _retry.Stop();
         _tray?.Dispose();

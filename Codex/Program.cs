@@ -1,0 +1,94 @@
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace SimpleFans;
+
+// Local MCP over stdio. Nothing here references the fan worker or the hardware library.
+internal static class CodexServer
+{
+    private const string Tool="read_temperatures";
+    private static readonly string[] Protocols=["2025-11-25","2025-06-18","2025-03-26","2024-11-05"];
+    private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
+    private static object Error(object? id,int code,string message)=>new {jsonrpc="2.0",id,error=new {code,message}};
+    private static object Result(object id,object result)=>new {jsonrpc="2.0",id,result};
+    private static object[] Text(string message)=>[new {type="text",text=message}];
+    private static bool ReadError(Exception e)=>e is IOException or UnauthorizedAccessException or TimeoutException
+        or OperationCanceledException or InvalidDataException or JsonException;
+
+    private static async Task<object?> Handle(JsonElement req,Func<Task<TemperatureReport>> read)
+    {
+        if(req.ValueKind!=JsonValueKind.Object || !req.TryGetProperty("jsonrpc",out var v) ||
+            v.ValueKind!=JsonValueKind.String || v.GetString()!="2.0" || !req.TryGetProperty("method",out var method) ||
+            method.ValueKind!=JsonValueKind.String)
+            return Error(null,-32600,"Invalid request.");
+        if(!req.TryGetProperty("id",out var id)) return null; // Notifications receive no response.
+        if(id.ValueKind is not (JsonValueKind.String or JsonValueKind.Number)) return Error(null,-32600,"Invalid id.");
+        if(req.TryGetProperty("params",out var args) && args.ValueKind!=JsonValueKind.Object)
+            return Error(id,-32602,"Expected an object.");
+        string? Field(string name)=>args.ValueKind==JsonValueKind.Object && args.TryGetProperty(name,out var field) &&
+            field.ValueKind==JsonValueKind.String ? field.GetString() : null;
+        switch(method.GetString())
+        {
+            case "initialize":
+                var version=Field("protocolVersion");
+                return Result(id,new {
+                    protocolVersion=version!=null && Protocols.Contains(version) ? version : Protocols[0],
+                    capabilities=new {tools=new {listChanged=false}},
+                    serverInfo=new {name="simplefans",version=typeof(CodexServer).Assembly.GetName().Version!.ToString(3)}
+                });
+            case "ping": return Result(id,new {});
+            case "tools/list":
+                return Result(id,new {tools=new[]{new {
+                    name=Tool,
+                    description="Read this PC's current processor, graphics, motherboard, drive and other available temperatures from Simple Fans. Returns °F, °C and the app's warning levels. Does not control fans.",
+                    inputSchema=new {type="object",properties=new {},additionalProperties=false},
+                    annotations=new {readOnlyHint=true,destructiveHint=false,idempotentHint=true,openWorldHint=false}
+                }}});
+            case "tools/call":
+                if(Field("name")!=Tool) return Error(id,-32602,"Unknown tool.");
+                if(args.TryGetProperty("arguments",out var input) &&
+                    (input.ValueKind!=JsonValueKind.Object || input.EnumerateObject().Any()))
+                    return Error(id,-32602,"This tool takes no arguments.");
+                try
+                {
+                    var report=await read();
+                    return Result(id,new {content=Text(Reader.Format(report)),isError=false,
+                        structuredContent=new {report.SampledAtUtc,report.Readings}});
+                }
+                catch(Exception e) when(ReadError(e))
+                { return Result(id,new {content=Text(Reader.Describe(e)),isError=true}); }
+            default: return Error(id,-32601,"Unknown method.");
+        }
+    }
+
+    internal static async Task<string?> Reply(string line,Func<Task<TemperatureReport>> read)
+    {
+        if(line.Length>1024*1024) return JsonSerializer.Serialize(Error(null,-32600,"Request too large."));
+        try
+        {
+            using var msg=JsonDocument.Parse(line);
+            var response=await Handle(msg.RootElement,read);
+            return response==null ? null : JsonSerializer.Serialize(response,Json);
+        }
+        catch(JsonException) { return JsonSerializer.Serialize(Error(null,-32700,"Invalid JSON.")); }
+    }
+    public static async Task<int> Main(string[] args)
+    {
+        Console.InputEncoding=Console.OutputEncoding=new UTF8Encoding(false);
+        var pipe=TemperatureReport.PipeName;
+        if(args is ["--read"])
+        {
+            try { Console.WriteLine(Reader.Format(await Reader.Read(pipe))); return 0; }
+            catch(Exception e) when(ReadError(e))
+            { Console.Error.WriteLine(Reader.Describe(e)); return 1; }
+        }
+        if(args.Length!=0) { Console.Error.WriteLine("Use --read for a single reading or no arguments for MCP."); return 2; }
+        while(await Console.In.ReadLineAsync() is string line)
+        {
+            var response=await Reply(line,()=>Reader.Read(pipe));
+            if(response!=null) await Console.Out.WriteLineAsync(response);
+        }
+        return 0;
+    }
+}

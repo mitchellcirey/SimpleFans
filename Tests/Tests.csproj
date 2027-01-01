@@ -8,6 +8,7 @@
   <ItemGroup>
     <Using Remove="System.Windows.Forms;System.Drawing"/>
     <Compile Include="../SimpleFans/*.cs" Link="%(Filename)%(Extension)"/>
+    <Compile Include="../Codex/*.cs" Link="Codex/%(Filename)%(Extension)"/>
     <Page Include="../SimpleFans/*.xaml" Link="%(Filename)%(Extension)"/>
     <Page Include="../SimpleFans/Controls/*.xaml" Link="Controls/%(Filename)%(Extension)"/>
     <Resource Include="../SimpleFans/fan.ico" Link="fan.ico"/>

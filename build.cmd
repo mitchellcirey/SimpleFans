@@ -3,7 +3,8 @@ setlocal
 pushd "%~dp0" || exit /b 1
 dotnet publish SimpleFans\SimpleFans.csproj -c Release -o out || goto failed
 dotnet publish Setup\Setup.csproj -c Release -o out || goto failed
-echo Built SimpleFans.exe and SetUpSimpleFans.exe in the out folder.
+dotnet publish Codex\SimpleFans.Codex.csproj -c Release -o out || goto failed
+echo Built SimpleFans.exe, SetUpSimpleFans.exe and SimpleFans.Codex.exe in the out folder.
 popd
 exit /b 0
 

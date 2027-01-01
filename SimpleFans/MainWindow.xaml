@@ -178,6 +178,22 @@
                                     </DockPanel>
                                     <Border Background="{DynamicResource Line}" Height="1"/>
                                     <DockPanel Margin="0,13" MinHeight="39">
+                                        <CheckBox x:Name="CodexSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
+                                                  Click="SharingClicked" AutomationProperties.Name="Share temperatures with Codex"/>
+                                        <Viewbox Width="19" Height="19" Margin="0,0,10,0">
+                                            <Grid Width="24" Height="24">
+                                                <Path Style="{StaticResource StrokeIcon}" Stroke="{DynamicResource TextSoft}"
+                                                      Data="M9 5 H5 Q2 5 2 8 V17 Q2 20 5 20 H19 Q22 20 22 17 V8 Q22 5 19 5 Z M6 10 L9 13 6 16 M12 16 H17"/>
+                                            </Grid>
+                                        </Viewbox>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="Codex" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="CodexStatus" Text="Let Codex read temperatures on this PC." TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextDim}" FontSize="13" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <Border Background="{DynamicResource Line}" Height="1"/>
+                                    <DockPanel Margin="0,13" MinHeight="39">
                                         <CheckBox x:Name="LaunchSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}"
                                                   Click="StartupClicked" AutomationProperties.Name="Start with Windows"/>
                                         <Viewbox Width="19" Height="19" Margin="0,0,10,0">
