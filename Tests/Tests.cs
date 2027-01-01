@@ -31,7 +31,8 @@ internal static partial class TestRunner
         try
         {
             if(args.Contains("traytest")) return TrayCheck();
-            if(args.Contains("updates")) UpdateTests().GetAwaiter().GetResult();
+            if(args.Contains("codex")) CodexTests().GetAwaiter().GetResult();
+            else if(args.Contains("updates")) UpdateTests().GetAwaiter().GetResult();
             else if(args.Contains("live-release")) LiveRelease().GetAwaiter().GetResult();
             else if(args.Contains("link")) LinkCheck();
             else if(args.Contains("guard")) GuardCheck();
