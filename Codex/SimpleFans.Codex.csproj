@@ -8,5 +8,6 @@
   <ItemGroup>
     <PackageReference Remove="LibreHardwareMonitorLib"/>
     <Compile Include="../SimpleFans/TemperatureReport.cs" Link="TemperatureReport.cs"/>
+    <Compile Include="../SimpleFans/CodexSetupResult.cs" Link="CodexSetupResult.cs"/>
   </ItemGroup>
 </Project>

@@ -61,6 +61,8 @@ public partial class MainWindow
         else EndWidgetMove();
         SettingsPage.Visibility=sender==SettingsNav ? Visibility.Visible : Visibility.Collapsed;
         if(sender==SettingsNav) RefreshStartup();
+        NotesPage.Visibility=sender==NotesNav ? Visibility.Visible : Visibility.Collapsed;
+        if(sender==NotesNav) OpenPatchNotes();
         Scroll.ScrollToTop();
     }
     private void RefreshStartup()

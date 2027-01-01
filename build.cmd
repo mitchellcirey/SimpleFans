@@ -1,10 +1,10 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
+dotnet publish Codex\SimpleFans.Codex.csproj -c Release -o out\Codex || goto failed
 dotnet publish SimpleFans\SimpleFans.csproj -c Release -o out || goto failed
 dotnet publish Setup\Setup.csproj -c Release -o out || goto failed
-dotnet publish Codex\SimpleFans.Codex.csproj -c Release -o out || goto failed
-echo Built SimpleFans.exe, SetUpSimpleFans.exe and SimpleFans.Codex.exe in the out folder.
+echo Built SimpleFans.exe and SetUpSimpleFans.exe with the Codex reader included.
 popd
 exit /b 0
 

@@ -30,8 +30,11 @@ internal static partial class TestRunner
         }
         try
         {
+            if(args is ["--connect",var nonce] && Guid.TryParseExact(nonce,"N",out var id))
+                return DesktopLaunchCheck(id);
             if(args.Contains("traytest")) return TrayCheck();
-            if(args.Contains("codex")) CodexTests().GetAwaiter().GetResult();
+            if(args.Contains("codex-setup")) CodexSetupTests().GetAwaiter().GetResult();
+            else if(args.Contains("codex")) CodexTests().GetAwaiter().GetResult();
             else if(args.Contains("updates")) UpdateTests().GetAwaiter().GetResult();
             else if(args.Contains("live-release")) LiveRelease().GetAwaiter().GetResult();
             else if(args.Contains("link")) LinkCheck();

@@ -33,7 +33,7 @@ internal static partial class TestRunner
             }
         }
         bool Page(RadioButton selected,FrameworkElement visible) =>
-            selected.IsChecked==true && new FrameworkElement[]{w.HomePage,w.SettingsPage,w.OtherPanel}
+            selected.IsChecked==true && new FrameworkElement[]{w.HomePage,w.SettingsPage,w.OtherPanel,w.Editor,w.NotesPage}
                 .All(p=>p.Visibility==(p==visible ? Visibility.Visible : Visibility.Collapsed));
         Color Canvas()=>w.Body.Background is SolidColorBrush brush ? brush.Color :
             throw new InvalidOperationException("Dashboard background missing.");
@@ -52,9 +52,39 @@ internal static partial class TestRunner
             Test(Page(w.HomeNav,w.HomePage) && w.DarkChoice.IsChecked==true && dark.R<128 &&
                 w.VersionLabel.Text.Contains(ReleaseClient.Current.ToString()) && Readings(initial),
                 "Dark Home shows the running version and all live readings");
+            var notes=PatchNotes.Load();
+            Test(notes[0].Version==ReleaseClient.Current && notes.Length>=6 &&
+                notes.Select(n=>n.Version).Distinct().Count()==notes.Length &&
+                notes.All(n=>n.Sections.All(s=>s.Title is "UI & HUD" or "Systems" or "Bug Fixes")),
+                "Every published version has offline notes with user-facing headings");
+            w.NotesNav.IsChecked=true;
+            Picture(content,716,1,"patch-notes");
+            var versions=w.NoteVersions.Children.Cast<RadioButton>().ToArray();
+            Test(Page(w.NotesNav,w.NotesPage) && versions.Length==notes.Length &&
+                versions[0].IsChecked==true && w.NotesError.Visibility==Visibility.Collapsed &&
+                w.Scroll.ScrollableHeight==0,"Current notes open first and fit in the window");
+            for(int i=0;i<versions.Length;i++)
+            {
+                versions[i].IsChecked=true;
+                content.UpdateLayout();
+                var visible=Children<TextBlock>(w.NoteSections).Select(t=>t.Text);
+                var expected=notes[i].Sections.SelectMany(s=>s.Changes.Prepend(s.Title));
+                Test(versions.Count(v=>v.IsChecked==true)==1 && Equals(versions[i].Content,notes[i].Version.ToString()) &&
+                    visible.SequenceEqual(expected),"Patch notes display the full entry for "+notes[i].Version);
+            }
             w.SettingsNav.IsChecked=true;
             Picture(content,716,1,"settings");
             Test(Page(w.SettingsNav,w.SettingsPage),"Settings opens without overlapping Home");
+            Test(w.CodexSwitch.Visibility==Visibility.Collapsed && Equals(w.ConnectCodex.Content,"Connect to Codex") &&
+                w.ConnectCodex.IsEnabled && w.ConnectCodex.ActualHeight>=26,"Codex is opt-in with a single setup button");
+            w.ShowSharingState(true);
+            w.CodexStatus.Text="Sharing live temperatures.";
+            Picture(content,640,1,"settings-connected");
+            Test(w.CodexSwitch.Visibility==Visibility.Visible && w.CodexSwitch.IsChecked==true &&
+                Equals(w.ConnectCodex.Content,"Check setup") && w.CodexStatus.ActualWidth>160,
+                "Active sharing has a separate stop switch and a readable status");
+            w.ShowSharingState(false);
+            w.CodexStatus.Text="Temperatures only.";
             WidgetPageTests(w,content);
             w.SettingsNav.IsChecked=true;
             w.LightChoice.IsChecked=true;
@@ -73,7 +103,22 @@ internal static partial class TestRunner
             Test(w.HealthText.Text=="Hot" && w.HealthPart.Text.Contains(hot[0].Name) &&
                 w.HealthPart.Text.Contains(hot[0].Value(w.Fahrenheit.IsChecked==true)),
                 "A temperature warning remains visible away from Home");
+            w.NotesNav.IsChecked=true;
+            Picture(content,640,1,"patch-notes-light");
+            Test(Page(w.NotesNav,w.NotesPage) && versions[0].IsChecked==true && w.HealthText.Text=="Hot",
+                "Patch notes reopen on the installed version without hiding a heat warning");
+            double fullHeight=w.Body.Height;
+            w.Body.Height=320;
+            Picture(content,520,1,"patch-notes-small");
+            w.NavScroll.ScrollToEnd();
+            Picture(content,520,1,"patch-notes-scrolled");
+            Test(w.NotesNav.ActualWidth>=120,"Patch notes label fits beside the small-screen scrollbar");
+            Test(w.NavScroll.ScrollableHeight>0 && w.NavScroll.VerticalOffset>0 &&
+                w.HealthPart.ActualHeight>0 && w.HealthPart.TranslatePoint(new Point(),content).Y+
+                w.HealthPart.ActualHeight<=w.Body.Height-32,"Short screens keep heat warnings separate from navigation");
+            w.Body.Height=fullHeight;
             w.Present(frame with {Temperatures=changed});
+            Test(Page(w.NotesNav,w.NotesPage) && w.HealthText.Text!="Hot","Heat warnings update while reading notes");
             w.HomeNav.IsChecked=true;
             Picture(content,716,1,"light");
             Test(Page(w.HomeNav,w.HomePage) && Readings(changed) && w.LightChoice.IsChecked==true,

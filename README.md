@@ -17,7 +17,7 @@
   <img src="docs/simple-fans.png" alt="SimpleFans in dark mode with both fan controls on Auto and seven live temperature readings" width="620">
 </p>
 
-Close the window to keep SimpleFans running by the clock. Updates download automatically.
+Close the window to keep SimpleFans running by the clock. Updates download automatically. Open **Patch notes** to see what changed.
 
 ## Widget
 
@@ -32,13 +32,9 @@ Open **Widget** to change the text size, colors, and readings. Choose **Move wid
 
 ## Codex
 
-Turn on **Settings → Codex** in SimpleFans. Save [SimpleFans.Codex.exe](https://github.com/mitchellcirey/SimpleFans/releases/latest/download/SimpleFans.Codex.exe) somewhere permanent. In PowerShell, open that folder and run this once.
+Click **Settings → Connect to Codex** in SimpleFans. Reopen Codex and ask **“What are my PC temperatures?”**
 
-```powershell
-codex mcp add simplefans -- (Resolve-Path .\SimpleFans.Codex.exe).Path
-```
-
-Open a new Codex chat and ask **“What are my PC temperatures?”** It can read live temperatures while SimpleFans is running. It can’t change fan speeds. Turn the switch off to stop sharing.
+Codex can read live temperatures while SimpleFans is running. It can’t change fan speeds. Turn off the **Codex** switch to stop sharing.
 
 ## Missing a fan?
 
@@ -54,6 +50,6 @@ SimpleFans detects fans on supported AMD Radeon cards and motherboards with an N
 <details>
 <summary>Build from source</summary>
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and run [`build.cmd`](build.cmd). The app, installer, and optional Codex reader go in the `out` folder.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and run [`build.cmd`](build.cmd). The app and installer go in the `out` folder. Both include the Codex reader.
 
 </details>

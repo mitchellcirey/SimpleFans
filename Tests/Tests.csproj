@@ -16,5 +16,6 @@
     <Resource Include="../SimpleFans/warm.ico" Link="warm.ico"/>
     <Resource Include="../SimpleFans/hot.ico" Link="hot.ico"/>
     <EmbeddedResource Include="../SimpleFans/UpdateKey.txt" LogicalName="SimpleFans.UpdateKey"/>
+    <EmbeddedResource Include="../docs/releases/*.md" LogicalName="SimpleFans.Notes.%(Filename)" WithCulture="false"/>
   </ItemGroup>
 </Project>
