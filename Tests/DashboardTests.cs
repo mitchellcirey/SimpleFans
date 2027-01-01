@@ -33,7 +33,7 @@ internal static partial class TestRunner
             }
         }
         bool Page(RadioButton selected,FrameworkElement visible) =>
-            selected.IsChecked==true && new FrameworkElement[]{w.HomePage,w.SettingsPage,w.OtherPanel,w.Editor,w.NotesPage}
+            selected.IsChecked==true && new FrameworkElement[]{w.HomePage,w.SettingsPage,w.HardwarePage,w.OtherPanel,w.Editor,w.NotesPage}
                 .All(p=>p.Visibility==(p==visible ? Visibility.Visible : Visibility.Collapsed));
         Color Canvas()=>w.Body.Background is SolidColorBrush brush ? brush.Color :
             throw new InvalidOperationException("Dashboard background missing.");
@@ -52,6 +52,46 @@ internal static partial class TestRunner
             Test(Page(w.HomeNav,w.HomePage) && w.DarkChoice.IsChecked==true && dark.R<128 &&
                 w.VersionLabel.Text.Contains(ReleaseClient.Current.ToString()) && Readings(initial),
                 "Dark Home shows the running version and all live readings");
+            var desktop=frame with { Devices=[
+                new("Processor","AMD Ryzen 7 7800X3D 8-Core Processor"),
+                new("Graphics 1","NVIDIA GeForce RTX 4070 Ti SUPER"),
+                new("Graphics 2","AMD Radeon Graphics"),
+                new("Motherboard","B650 GAMING X AX"),
+                new("Memory","32 GB"),
+                new("Drive","Samsung SSD 990 PRO 2TB")
+            ] };
+            w.Present(desktop);
+            w.HardwareNav.IsChecked=true;
+            Picture(content,716,1,"hardware");
+            Test(Page(w.HardwareNav,w.HardwarePage) && w.DetectedDevices.Items.Count==6 && w.ScanAgain.IsEnabled &&
+                w.FanSummary.Text.Contains("2 adjustable") && w.DeviceStatus.Visibility==Visibility.Collapsed,
+                "Hardware lists available controls and models and offers a new scan on Auto");
+            w.Present(desktop with {NeedsHelper=true,Devices=[..desktop.Devices!,
+                new("Drive 2","Western Digital PC SN740 SDDPNQD-1T00-1001 NVMe SSD 1 TB")]});
+            Picture(content,520,1,"hardware-small");
+            Picture(content,420,1,"hardware-narrow");
+            Test(Children<TextBlock>(w.DetectedDevices).Single(t=>t.Text=="Motherboard").ActualHeight<23,
+                "On narrow screens the model wraps underneath its label without splitting the label");
+            Test(w.HelperHint.Visibility==Visibility.Visible && w.DetectedDevices.Items.Count==7,
+                "A missing motherboard helper gets installation guidance on Hardware");
+            w.Present(desktop with {Controlling=true});
+            Test(w.HelperHint.Visibility==Visibility.Collapsed,"The driver tip disappears after detection");
+            Test(!w.ScanAgain.IsEnabled && w.ScanHint.Text.Contains("Auto"),"Scanning waits for a return to Auto");
+            w.Present(desktop with {Temperatures=[initial[0] with {Celsius=90}]});
+            Test(!w.ScanAgain.IsEnabled && w.ScanHint.Text.Contains("temperatures") && w.HealthText.Text=="Hot",
+                "Scanning cannot interrupt cooling at high temperature");
+            var readOnly=desktop with {Fans=frame.Fans.Select(f=>f with
+                {Ready=false,ViewOnly=true,Note="View only",Rpm=1230,Actual=null}).ToArray()};
+            w.Present(readOnly);
+            Test(w.ScanAgain.IsEnabled && w.FanSummary.Text.Contains("2 view only"),"View-only fans can be rescanned");
+            w.HomeNav.IsChecked=true;
+            Picture(content,716,1,"locked");
+            Test(fans.All(f=>f.ModeBlock.Visibility==Visibility.Collapsed && f.ViewOnlyLabel.Visibility==Visibility.Visible &&
+                f.Percent.Text.EndsWith("RPM") && f.Speed.Visibility==Visibility.Collapsed) && w.HealthText.Text=="View only" &&
+                w.Alert.Visibility==Visibility.Collapsed,"Locked fans show RPM without controls or a false alarm");
+            w.Present(frame);
+            Test(fans.All(f=>f.ModeBlock.Visibility==Visibility.Visible && f.Speed.IsEnabled),
+                "Controls can appear when scanning finds a supported driver");
             var notes=PatchNotes.Load();
             Test(notes[0].Version==ReleaseClient.Current && notes.Length>=6 &&
                 notes.Select(n=>n.Version).Distinct().Count()==notes.Length &&
@@ -150,6 +190,11 @@ internal static partial class TestRunner
                 w.HealthText.Text=="Live","Small screens can scroll and keep the status and footer");
             w.Body.Height=height;
             w.Scroll.ScrollToTop();
+            w.Present(frame with {Fans=[],Plugs=[]});
+            Picture(content,640,1,"fanless");
+            Test(w.FanPanel.Visibility==Visibility.Collapsed && w.OtherNav.Visibility==Visibility.Collapsed &&
+                w.HealthText.Text=="View only" && Readings(initial),"A fanless PC shows only supported readings");
+            w.Present(frame);
             Picture(content,716,1,"restored");
         }
         finally

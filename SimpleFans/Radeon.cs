@@ -14,7 +14,7 @@ internal sealed record FanCurve(PointOnCurve[] Points, bool? StopAtIdle)
         $" zero={StopAtIdle}";
 }
 
-internal sealed unsafe class Radeon : IDisposable
+internal sealed unsafe class Radeon : IFanDrive,IDisposable
 {
     [StructLayout(LayoutKind.Sequential)]
     private struct Limits { public int Min, Max, Step; }

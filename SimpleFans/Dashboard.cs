@@ -59,11 +59,51 @@ public partial class MainWindow
         Editor.Visibility=sender==WidgetNav ? Visibility.Visible : Visibility.Collapsed;
         if(sender==WidgetNav) RefreshWidget();
         else EndWidgetMove();
+        HardwarePage.Visibility=sender==HardwareNav ? Visibility.Visible : Visibility.Collapsed;
+        if(sender==HardwareNav) ShowHardware();
         SettingsPage.Visibility=sender==SettingsNav ? Visibility.Visible : Visibility.Collapsed;
         if(sender==SettingsNav) RefreshStartup();
         NotesPage.Visibility=sender==NotesNav ? Visibility.Visible : Visibility.Collapsed;
         if(sender==NotesNav) OpenPatchNotes();
         Scroll.ScrollToTop();
+    }
+    private bool CanScan=>_received && !_stale && !_asleep && !_closing && !_possiblyManual && !_cooling &&
+        _snapshot is {Controlling:false} s && !s.Fans.Any(f=>f.Target.HasValue) && s.Plugs?.Any(p=>p.Full)!=true;
+    private void ScanHardware(object sender,RoutedEventArgs args)
+    {
+        if(!CanScan || _readOnlyPreview) return;
+        _rediscoveries=0;
+        RetryClick(sender,args);
+    }
+    private void ArrangeDevice(object sender,SizeChangedEventArgs e)
+    {
+        if(!e.WidthChanged || sender is not DockPanel row || row.Children[0] is not TextBlock label) return;
+        bool stacked=e.NewSize.Width<280;
+        DockPanel.SetDock(label,stacked ? Dock.Top : Dock.Left);
+        label.Width=stacked ? double.NaN : Math.Clamp(e.NewSize.Width*.26-12,91,120);
+    }
+    private void ShowHardware()
+    {
+        if(HardwareNav.IsChecked!=true) return;
+        var devices=_snapshot?.Devices ?? [];
+        if(DetectedDevices.ItemsSource is not DeviceInfo[] shown || !shown.SequenceEqual(devices))
+            DetectedDevices.ItemsSource=devices;
+        DeviceStatus.Visibility=devices.Length==0 ? Visibility.Visible : Visibility.Collapsed;
+        DeviceStatus.Text=_received ? "No parts reported yet." : "Checking…";
+        HelperHint.Visibility=_snapshot?.NeedsHelper==true ? Visibility.Visible : Visibility.Collapsed;
+        ScanAgain.IsEnabled=CanScan;
+        ScanHint.Text=_cooling ? "Wait for temperatures to drop before scanning." :
+            _received && !_stale && !CanScan ? "Switch to Auto to scan again." : "";
+        var fans=_snapshot?.Fans ?? [];
+        int locked=fans.Count(f=>f.ViewOnly && !f.Lost);
+        int adjustable=fans.Count(f=>f.Ready);
+        int waiting=fans.Length-locked-adjustable;
+        var parts=new List<string>();
+        if(adjustable>0) parts.Add(adjustable+" adjustable");
+        if(locked>0) parts.Add(locked+" view only");
+        if(waiting>0) parts.Add(waiting+" unavailable");
+        FanSummary.Text=!_received ? "" : _stale ? "Waiting for readings…" :
+            fans.Length==0 ? "No fan speeds reported." : "Fans   ·   "+string.Join("   ·   ",parts);
     }
     private void RefreshStartup()
     {
@@ -122,8 +162,8 @@ public partial class MainWindow
                 high.Name+"\n"+high.Value(_useFahrenheit));
         }
         else if(s.Fans.Any(f=>f.Extra)) Health("Cooling","WarmText");
-        else if(s.Message!=null || s.Fans.Length==0 || s.Fans.Any(f=>!f.Ready))
-            Health("Check fans","WarmText");
+        else if(s.NeedsAttention) Health("Check fans","WarmText");
+        else if(s.MonitoringOnly) Health("View only","TextSoft");
         else if(high==null || high.Level==Heat.Missing) Health("Fans only","TextDim");
         else Health("Live","Good");
     }
@@ -131,6 +171,7 @@ public partial class MainWindow
     {
         _received=false;
         _snapshot=null;
+        ShowHardware();
         Readings.Visibility=Visibility.Collapsed;
         Scanning.Visibility=Visibility.Visible;
         Progress.Visibility=scanning ? Visibility.Visible : Visibility.Collapsed;

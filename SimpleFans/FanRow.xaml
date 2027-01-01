@@ -74,7 +74,7 @@
                     <TextBlock x:Name="Percent" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Accent}"
                                Typography.NumeralAlignment="Tabular"/>
                 </Viewbox>
-                <Border Grid.Column="1" CornerRadius="7" Padding="3" Background="{DynamicResource ControlBg}" VerticalAlignment="Center">
+                <Border x:Name="ModeBlock" Grid.Column="1" CornerRadius="7" Padding="3" Background="{DynamicResource ControlBg}" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" KeyboardNavigation.TabNavigation="Once">
                         <RadioButton x:Name="AutoOption" Style="{DynamicResource Segment}" Content="Auto"
                             MinWidth="48" Click="AutoClick" ToolTip="Let your PC choose the speed."/>
@@ -82,6 +82,8 @@
                             Click="ManualClick" ToolTip="Set the speed yourself."/>
                     </StackPanel>
                 </Border>
+                <TextBlock x:Name="ViewOnlyLabel" Grid.Column="1" Text="View only" FontSize="13"
+                           Foreground="{DynamicResource TextDim}" Visibility="Collapsed" VerticalAlignment="Center"/>
             </Grid>
             <local:SpeedSlider x:Name="Speed" Foreground="{DynamicResource Accent}" Minimum="0" Maximum="100"
                 LargeChange="5" SmallChange="1" Height="28" Template="{StaticResource SpeedBar}" Cursor="Hand"

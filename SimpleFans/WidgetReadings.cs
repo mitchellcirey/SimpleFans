@@ -10,8 +10,8 @@ internal static class WidgetReadings
         foreach(var t in sensors) yield return new(t.Id,t.Name,t.Part is Part.Processor or Part.Graphics);
         foreach(var fan in fans)
         {
-            yield return new("fan."+fan.Id,fan.Name+" (%)");
-            yield return new("rpm."+fan.Id,fan.Name+" (RPM)");
+            if(!fan.ViewOnly || fan.Actual.HasValue) yield return new("fan."+fan.Id,fan.Name+" (%)");
+            if(!fan.ViewOnly || fan.Rpm.HasValue) yield return new("rpm."+fan.Id,fan.Name+" (RPM)");
         }
     }
 
@@ -95,10 +95,13 @@ internal static class WidgetReadings
         return string.CompareOrdinal(candidate.Id,current.Id)<0;
     }
 
+    private static string Number(Temperature t)=>t.Name.Split(' ').Skip(1)
+        .FirstOrDefault(word=>int.TryParse(word,out _)) is string index ? " "+index : "";
     internal static string ShortName(Temperature t)=>t.Part switch
     {
-        Part.Processor=>"CPU", Part.Graphics=>"GPU", Part.Socket=>"Base", Part.Board=>"Board",
-        Part.GraphicsMemory=>"VRAM", Part.HotSpot=>"Spot",
+        Part.Processor=>"CPU"+Number(t), Part.Graphics=>"GPU"+Number(t),
+        Part.Socket=>"Base"+Number(t), Part.Board=>"Board"+Number(t),
+        Part.GraphicsMemory=>"VRAM"+Number(t), Part.HotSpot=>"Spot"+Number(t),
         Part.Memory=>t.Name.Replace("Memory","RAM",StringComparison.OrdinalIgnoreCase),
         _=>Label(t)
     };
@@ -107,11 +110,11 @@ internal static class WidgetReadings
     {
         string name=t.Part switch
         {
-            Part.Processor=>"Processor",
-            Part.Graphics=>"Graphics",
+            Part.Processor=>"Processor"+Number(t),
+            Part.Graphics=>"Graphics"+Number(t),
             Part.Cores=>t.Name.Replace("Processor cores","Cores",StringComparison.OrdinalIgnoreCase),
-            Part.HotSpot=>"Hot spot",
-            Part.GraphicsMemory=>"Video memory",
+            Part.HotSpot=>"Hot spot"+Number(t),
+            Part.GraphicsMemory=>"Video memory"+Number(t),
             Part.Drive=>t.Name.Replace("Storage drive","Drive",StringComparison.OrdinalIgnoreCase),
             _=>t.Name
         };
