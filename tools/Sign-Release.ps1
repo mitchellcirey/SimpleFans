@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 # Only the public verification key belongs in the repository. The matching
 # private key stays in the publisher's Windows key store.
-param([switch]$Initialize)
+param([switch]$Initialize,[switch]$WithNotes)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 $publicFile=Join-Path $root 'SimpleFans\UpdateKey.txt'
@@ -35,6 +35,12 @@ try {
     $payload=@('mitchellcirey/SimpleFans/1',$tag,"SimpleFans.exe $($exe.Length) $appHash","SetUpSimpleFans.exe $($setup.Length) $setupHash") -join [char]10
     $signature=$signer.SignData([Text.Encoding]::ASCII.GetBytes($payload),[Security.Cryptography.HashAlgorithmName]::SHA256,
       [Security.Cryptography.DSASignatureFormat]::IeeeP1363FixedFieldConcatenation)
+    if($WithNotes) {
+        $notes=Join-Path $root "docs/releases/$($v.ToString(3)).md"
+        $body=(Get-Content -LiteralPath $notes -Raw -Encoding utf8).Trim()
+        if(!$body.StartsWith('## ')){throw 'Expected release notes starting with a section heading.'}
+        Write-Output ($body+[Environment]::NewLine)
+    }
     Write-Output "<!-- SimpleFans-v1 $([Convert]::ToBase64String($signature)) -->"
 }
 finally {

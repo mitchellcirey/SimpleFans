@@ -103,26 +103,74 @@ public partial class MainWindow
         catch(Exception ex) when(ex is IOException or SecurityException or UnauthorizedAccessException or InvalidOperationException)
         { SharingError(ex); }
     }
+    private async void ConnectCodexClicked(object sender,RoutedEventArgs e)
+    {
+        if(!_savePreferences || _closing || !ConnectCodex.IsEnabled) return;
+        ConnectCodex.IsEnabled=CodexSwitch.IsEnabled=false;
+        ConnectCodex.Content="Connecting…";
+        try
+        {
+            var status=await CodexConnection.Connect();
+            if(_closing) return;
+            if(status is CodexSetupResult.Added or CodexSetupResult.AlreadyAdded)
+            {
+                if(SetSharing(true) && status==CodexSetupResult.Added)
+                    CodexStatus.Text="Reopen Codex to finish.";
+                return;
+            }
+            CodexStatus.Text=status switch
+            {
+                CodexSetupResult.CodexMissing=>"Install Codex first.",
+                CodexSetupResult.Disabled=>"Enable SimpleFans in Codex.",
+                CodexSetupResult.Conflict=>"Another connection uses this name.",
+                CodexSetupResult.InvalidConfig=>"Check your Codex settings.",
+                CodexSetupResult.TimedOut=>"No reply. Reopen Codex and retry.",
+                CodexSetupResult.Elevated=>"Open Codex without administrator rights.",
+                _=>"Couldn’t connect. Reopen Codex and retry."
+            };
+        }
+        catch(Exception ex)
+        {
+            Trace.TraceError("Codex setup failed. "+ex);
+            CodexStatus.Text="Setup failed. Try reinstalling Simple Fans.";
+        }
+        finally
+        {
+            ConnectCodex.IsEnabled=CodexSwitch.IsEnabled=true;
+            ShowSharingState(_share!=null);
+        }
+    }
     private void SharingClicked(object sender,RoutedEventArgs e)
     {
-        if(!_savePreferences) return;
-        bool enabled=CodexSwitch.IsChecked==true;
+        if(_savePreferences) SetSharing(CodexSwitch.IsChecked==true);
+    }
+    private bool SetSharing(bool enabled)
+    {
         try
         {
             if(enabled) StartSharing(); else StopSharing();
             using var key=Registry.CurrentUser.CreateSubKey(CodexKey);
             key.SetValue("Enabled",enabled ? 1 : 0,RegistryValueKind.DWord);
+            return true;
         }
         catch(Exception ex) when(ex is IOException or SecurityException or UnauthorizedAccessException or InvalidOperationException)
-        { SharingError(ex); }
+        { SharingError(ex); return false; }
+    }
+    internal void ShowSharingState(bool sharing)
+    {
+        CodexSwitch.IsChecked=sharing;
+        CodexSwitch.Visibility=sharing ? Visibility.Visible : Visibility.Collapsed;
+        ConnectCodex.Content=sharing ? "Check setup" : "Connect to Codex";
     }
     private void StartSharing()
     {
-        if(_share!=null) return;
-        var endpoint=_share=new TemperatureShare(TemperatureReport.PipeName);
-        CodexSwitch.IsChecked=true;
-        CodexStatus.Text="Sharing live temperatures on this PC.";
-        _=ObserveSharing(endpoint);
+        if(_share==null)
+        {
+            _share=new TemperatureShare(TemperatureReport.PipeName);
+            _=ObserveSharing(_share);
+        }
+        ShowSharingState(true);
+        CodexStatus.Text="Sharing live temperatures.";
     }
     private async Task ObserveSharing(TemperatureShare endpoint)
     {
@@ -138,8 +186,8 @@ public partial class MainWindow
         var endpoint=_share;
         _share=null;
         endpoint?.Dispose();
-        CodexSwitch.IsChecked=false;
-        CodexStatus.Text="Let Codex read temperatures on this PC.";
+        ShowSharingState(false);
+        CodexStatus.Text="Temperatures only.";
     }
     private void SharingError(Exception error)
     {

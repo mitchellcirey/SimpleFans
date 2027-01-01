@@ -75,6 +75,8 @@ internal static class CodexServer
     }
     public static async Task<int> Main(string[] args)
     {
+        if(args is ["--connect",var setup] && Guid.TryParseExact(setup,"N",out var id))
+            return await Registration.Connect(id);
         Console.InputEncoding=Console.OutputEncoding=new UTF8Encoding(false);
         var pipe=TemperatureReport.PipeName;
         if(args is ["--read"])
